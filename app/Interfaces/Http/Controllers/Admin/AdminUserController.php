@@ -8,6 +8,7 @@ use App\Application\System\Services\AdminUserService;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use OpenApi\Attributes as OA;
 
 /**
  * 后台用户控制器
@@ -22,6 +23,41 @@ class AdminUserController extends BaseController
     /**
      * 用户列表
      */
+    #[OA\Get(
+        path: '/api/admin/admin-users',
+        summary: '用户列表',
+        security: [['BearerAuth' => []]],
+        tags: ['用户管理'],
+        parameters: [
+            new OA\Parameter(name: 'username', in: 'query', description: '用户名筛选', schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'realname', in: 'query', description: '真实姓名筛选', schema: new OA\Schema(type: 'string')),
+            new OA\Parameter(name: 'status', in: 'query', description: '状态筛选', schema: new OA\Schema(type: 'integer')),
+            new OA\Parameter(name: 'page', in: 'query', description: '页码', schema: new OA\Schema(type: 'integer', default: 1)),
+            new OA\Parameter(name: 'per_page', in: 'query', description: '每页数量', schema: new OA\Schema(type: 'integer', default: 15)),
+        ],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: '成功',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'code', type: 'integer', example: 0),
+                        new OA\Property(property: 'message', type: 'string', example: '成功'),
+                        new OA\Property(
+                            property: 'data',
+                            properties: [
+                                new OA\Property(property: 'data', type: 'array', items: new OA\Items(ref: '#/components/schemas/AdminUser')),
+                                new OA\Property(property: 'total', type: 'integer', example: 100),
+                                new OA\Property(property: 'page', type: 'integer', example: 1),
+                                new OA\Property(property: 'per_page', type: 'integer', example: 15),
+                            ],
+                            type: 'object'
+                        ),
+                    ]
+                )
+            ),
+        ]
+    )]
     #[Permission(code: 'system:admin_user:list', name: '用户列表', menuCode: 'system_admin_user')]
     public function index(Request $request): JsonResponse
     {
@@ -54,6 +90,40 @@ class AdminUserController extends BaseController
     /**
      * 创建用户
      */
+    #[OA\Post(
+        path: '/api/admin/admin-users',
+        summary: '创建用户',
+        security: [['BearerAuth' => []]],
+        tags: ['用户管理'],
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                required: ['username', 'password'],
+                properties: [
+                    new OA\Property(property: 'username', type: 'string', example: 'test_user', description: '用户名'),
+                    new OA\Property(property: 'password', type: 'string', example: '123456', description: '密码'),
+                    new OA\Property(property: 'realname', type: 'string', example: '测试用户', description: '真实姓名'),
+                    new OA\Property(property: 'email', type: 'string', example: 'test@example.com', description: '邮箱'),
+                    new OA\Property(property: 'phone', type: 'string', example: '13800138001', description: '手机号'),
+                    new OA\Property(property: 'status', type: 'integer', example: 1, description: '状态 1启用 0禁用'),
+                    new OA\Property(property: 'role_ids', type: 'array', items: new OA\Items(type: 'integer'), example: [1], description: '角色ID列表'),
+                ]
+            )
+        ),
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: '创建成功',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'code', type: 'integer', example: 0),
+                        new OA\Property(property: 'message', type: 'string', example: '创建成功'),
+                        new OA\Property(property: 'data', ref: '#/components/schemas/AdminUser'),
+                    ]
+                )
+            ),
+        ]
+    )]
     #[Permission(code: 'system:admin_user:create', name: '创建用户', menuCode: 'system_admin_user', type: 2)]
     public function store(Request $request): JsonResponse
     {

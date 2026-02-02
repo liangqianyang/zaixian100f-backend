@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.2",
         "casbin/casbin": "^3.0",
+        "darkaonline/l5-swagger": "^10.1",
         "laravel/framework": "^11.45",
         "laravel/tinker": "^2.9",
         "tymon/jwt-auth": "^2.2"
