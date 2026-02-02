@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\System\Services;
+
+use App\Domain\System\Entities\AdminUser;
+use App\Domain\System\Repositories\AdminUserRepositoryInterface;
+use App\Domain\System\Services\AuthorizationService;
+use App\Domain\System\ValueObjects\Password;
+use App\Domain\System\ValueObjects\Email;
+use App\Domain\System\ValueObjects\Phone;
+use App\Infrastructure\System\Persistence\Eloquent\Models\AdminUserModel;
+use Tymon\JWTAuth\Facades\JWTAuth;
+
+/**
+ * 认证应用服务
+ */
+class AuthService
+{
+    public function __construct(
+        private AdminUserRepositoryInterface $adminUserRepository,
+        private AuthorizationService $authorizationService
+    ) {
+    }
+
+    /**
+     * 登录
+     *
+     * @return array{token: string, user: array<string, mixed>, menus: array<mixed>, permissions: array<string>}|null
+     */
+    public function login(string $username, string $password): ?array
+    {
+        $user = $this->adminUserRepository->findByUsername($username);
+
+        if ($user === null || !$user->isEnabled()) {
+            return null;
+        }
+
+        if (!$user->verifyPassword($password)) {
+            return null;
+        }
+
+        $userId = $user->getId()?->getValue();
+        if ($userId === null) {
+            return null;
+        }
+
+        // 生成 JWT Token
+        $model = AdminUserModel::find($userId);
+        $token = JWTAuth::fromUser($model);
+
+        // 获取用户可访问的菜单
+        $menus = $this->authorizationService->getUserMenuTree($userId);
+        $menuData = $this->formatMenuTree($menus);
+
+        // 获取用户按钮权限
+        $permissions = $this->authorizationService->getUserButtonPermissions($userId);
+
+        return [
+            'token' => $token,
+            'user' => [
+                'id' => $userId,
+                'username' => $user->getUsername(),
+                'realname' => $user->getRealname(),
+                'email' => $user->getEmail()->getValue(),
+                'phone' => $user->getPhone()->getValue(),
+                'avatar' => $user->getAvatar(),
+            ],
+            'menus' => $menuData,
+            'permissions' => $permissions,
+        ];
+    }
+
+    /**
+     * 刷新 Token
+     */
+    public function refreshToken(): ?string
+    {
+        try {
+            return JWTAuth::refresh();
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    /**
+     * 退出登录
+     */
+    public function logout(): void
+    {
+        JWTAuth::invalidate(JWTAuth::getToken());
+    }
+
+    /**
+     * 获取当前用户信息
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getCurrentUser(): ?array
+    {
+        try {
+            $model = JWTAuth::parseToken()->authenticate();
+            if (!$model) {
+                return null;
+            }
+
+            $user = $this->adminUserRepository->findById($model->id);
+            if ($user === null) {
+                return null;
+            }
+
+            $userId = $user->getId()?->getValue();
+            $menus = $this->authorizationService->getUserMenuTree($userId);
+            $permissions = $this->authorizationService->getUserButtonPermissions($userId);
+
+            return [
+                'user' => [
+                    'id' => $userId,
+                    'username' => $user->getUsername(),
+                    'realname' => $user->getRealname(),
+                    'email' => $user->getEmail()->getValue(),
+                    'phone' => $user->getPhone()->getValue(),
+                    'avatar' => $user->getAvatar(),
+                ],
+                'menus' => $this->formatMenuTree($menus),
+                'permissions' => $permissions,
+            ];
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
+    /**
+     * 格式化菜单树
+     *
+     * @param \App\Domain\System\Entities\Menu[] $menus
+     * @return array<array<string, mixed>>
+     */
+    private function formatMenuTree(array $menus): array
+    {
+        $result = [];
+        foreach ($menus as $menu) {
+            $item = [
+                'id' => $menu->getId()?->getValue(),
+                'code' => $menu->getCode(),
+                'name' => $menu->getName(),
+                'path' => $menu->getPath(),
+                'component' => $menu->getComponent(),
+                'icon' => $menu->getIcon(),
+                'type' => $menu->getType(),
+                'children' => $this->formatMenuTree($menu->getChildren()),
+            ];
+            $result[] = $item;
+        }
+        return $result;
+    }
+}
