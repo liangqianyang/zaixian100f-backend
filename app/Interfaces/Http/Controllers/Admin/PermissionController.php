@@ -6,6 +6,7 @@ namespace App\Interfaces\Http\Controllers\Admin;
 
 use App\Application\System\Services\PermissionService;
 use App\Domain\System\Entities\Permission as PermissionEntity;
+use App\Domain\System\Repositories\MenuRepositoryInterface;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,8 +17,12 @@ use OpenApi\Attributes as OA;
  */
 class PermissionController extends BaseController
 {
+    /** @var array<int, string> 菜单名称缓存 */
+    private array $menuNameCache = [];
+
     public function __construct(
-        private PermissionService $permissionService
+        private PermissionService $permissionService,
+        private MenuRepositoryInterface $menuRepository
     ) {
     }
 
@@ -68,6 +73,9 @@ class PermissionController extends BaseController
         $perPage = (int) $request->input('per_page', 15);
 
         $result = $this->permissionService->paginate($filters, $page, $perPage);
+
+        // 预加载菜单名称
+        $this->preloadMenuNames($result['data']);
 
         $data = array_map(fn($permission) => $this->formatPermission($permission), $result['data']);
 
@@ -316,11 +324,14 @@ class PermissionController extends BaseController
      */
     private function formatPermission(PermissionEntity $permission): array
     {
+        $menuId = $permission->getMenuId()->getValue();
+
         return [
             'id' => $permission->getId()?->getValue(),
             'name' => $permission->getName(),
             'code' => $permission->getCode(),
-            'menu_id' => $permission->getMenuId()->getValue(),
+            'menu_id' => $menuId,
+            'menu_name' => $this->menuNameCache[$menuId] ?? '',
             'description' => $permission->getDescription(),
             'type' => $permission->getType(),
             'path' => $permission->getPath(),
@@ -330,5 +341,26 @@ class PermissionController extends BaseController
             'created_at' => $permission->getCreatedAt()?->format('Y-m-d H:i:s'),
             'updated_at' => $permission->getUpdatedAt()?->format('Y-m-d H:i:s'),
         ];
+    }
+
+    /**
+     * 预加载菜单名称
+     *
+     * @param PermissionEntity[] $permissions
+     */
+    private function preloadMenuNames(array $permissions): void
+    {
+        $menuIds = array_unique(array_filter(
+            array_map(fn($p) => $p->getMenuId()->getValue(), $permissions)
+        ));
+
+        if (empty($menuIds)) {
+            return;
+        }
+
+        $menus = $this->menuRepository->findByIds($menuIds);
+        foreach ($menus as $menu) {
+            $this->menuNameCache[$menu->getId()->getValue()] = $menu->getName();
+        }
     }
 }
