@@ -17,7 +17,7 @@ return new class extends Migration
             $table->unsignedBigInteger('parent_id')->default(0)->comment('父级ID');
             $table->string('code', 50)->default('')->comment('菜单编码');
             $table->string('name', 50)->default('')->comment('菜单名称');
-            $table->unsignedTinyInteger('type')->default(1)->comment('类型 1菜单 2iframe 3按钮');
+            $table->unsignedTinyInteger('type')->default(1)->comment('类型 1菜单 2iframe');
 
             // 路由相关
             $table->string('route_name', 100)->default('')->comment('路由名称');

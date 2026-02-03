@@ -16,7 +16,6 @@ class Menu
     // 菜单类型常量
     public const int TYPE_MENU = 1;
     public const int TYPE_IFRAME = 2;
-    public const int TYPE_BUTTON = 3;
 
     private ?MenuId $id = null;
     private MenuId $parentId;
@@ -208,11 +207,6 @@ class Menu
     public function isIframe(): bool
     {
         return $this->type === self::TYPE_IFRAME;
-    }
-
-    public function isButton(): bool
-    {
-        return $this->type === self::TYPE_BUTTON;
     }
 
     // 路由相关
