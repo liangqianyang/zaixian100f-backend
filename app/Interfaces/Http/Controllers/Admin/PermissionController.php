@@ -182,7 +182,7 @@ class PermissionController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:permission:create', name: '创建权限', menuCode: 'system_permission', type: 2)]
+    #[Permission(code: 'system:permission:create', name: '创建权限', menuCode: 'system_permission', type: 1)]
     public function store(Request $request): JsonResponse
     {
         $request->validate([
@@ -246,7 +246,7 @@ class PermissionController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:permission:update', name: '更新权限', menuCode: 'system_permission', type: 2)]
+    #[Permission(code: 'system:permission:update', name: '更新权限', menuCode: 'system_permission', type: 1)]
     public function update(Request $request, int $id): JsonResponse
     {
         $request->validate([
@@ -293,7 +293,7 @@ class PermissionController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:permission:delete', name: '删除权限', menuCode: 'system_permission', type: 2)]
+    #[Permission(code: 'system:permission:delete', name: '删除权限', menuCode: 'system_permission', type: 1)]
     public function destroy(int $id): JsonResponse
     {
         try {

@@ -17,7 +17,7 @@ class Permission
         public string $name,
         public string $menuCode = '',
         public string $description = '',
-        public int $type = 3, // 1菜单访问 2按钮操作 3接口访问
+        public int $type = 2, // 1按钮操作 2接口访问
     ) {
     }
 }

@@ -14,9 +14,8 @@ use DateTimeImmutable;
  */
 class Permission
 {
-    public const int TYPE_MENU = 1;
-    public const int TYPE_BUTTON = 2;
-    public const int TYPE_API = 3;
+    public const int TYPE_BUTTON = 1;
+    public const int TYPE_API = 2;
 
     private ?PermissionId $id = null;
     private MenuId $menuId;
@@ -111,11 +110,6 @@ class Permission
     public function setType(int $type): void
     {
         $this->type = $type;
-    }
-
-    public function isMenuType(): bool
-    {
-        return $this->type === self::TYPE_MENU;
     }
 
     public function isButtonType(): bool

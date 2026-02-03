@@ -192,7 +192,7 @@ class MenuController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:menu:create', name: '创建菜单', menuCode: 'system_menu', type: 2)]
+    #[Permission(code: 'system:menu:create', name: '创建菜单', menuCode: 'system_menu', type: 1)]
     public function store(Request $request): JsonResponse
     {
         $request->validate([
@@ -282,7 +282,7 @@ class MenuController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:menu:update', name: '更新菜单', menuCode: 'system_menu', type: 2)]
+    #[Permission(code: 'system:menu:update', name: '更新菜单', menuCode: 'system_menu', type: 1)]
     public function update(Request $request, int $id): JsonResponse
     {
         $request->validate([
@@ -342,7 +342,7 @@ class MenuController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:menu:delete', name: '删除菜单', menuCode: 'system_menu', type: 2)]
+    #[Permission(code: 'system:menu:delete', name: '删除菜单', menuCode: 'system_menu', type: 1)]
     public function destroy(int $id): JsonResponse
     {
         try {

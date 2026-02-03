@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('name', 100)->default('')->comment('权限名称');
             $table->string('code', 100)->default('')->comment('权限编码');
             $table->string('description', 255)->default('')->comment('权限描述');
-            $table->unsignedTinyInteger('type')->default(1)->comment('类型 1菜单访问 2按钮操作 3接口访问');
+            $table->unsignedTinyInteger('type')->default(1)->comment('类型 1按钮操作 2接口访问');
             $table->string('path', 255)->default('')->comment('接口路径');
             $table->string('method', 20)->default('')->comment('请求方法');
             $table->unsignedInteger('sort')->default(0)->comment('排序');

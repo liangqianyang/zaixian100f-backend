@@ -176,7 +176,7 @@ class RoleController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:role:create', name: '创建角色', menuCode: 'system_role', type: 2)]
+    #[Permission(code: 'system:role:create', name: '创建角色', menuCode: 'system_role', type: 1)]
     public function store(Request $request): JsonResponse
     {
         $request->validate([
@@ -232,7 +232,7 @@ class RoleController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:role:update', name: '更新角色', menuCode: 'system_role', type: 2)]
+    #[Permission(code: 'system:role:update', name: '更新角色', menuCode: 'system_role', type: 1)]
     public function update(Request $request, int $id): JsonResponse
     {
         $request->validate([
@@ -275,7 +275,7 @@ class RoleController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:role:delete', name: '删除角色', menuCode: 'system_role', type: 2)]
+    #[Permission(code: 'system:role:delete', name: '删除角色', menuCode: 'system_role', type: 1)]
     public function destroy(int $id): JsonResponse
     {
         try {

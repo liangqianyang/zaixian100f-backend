@@ -124,7 +124,7 @@ class AdminUserController extends BaseController
             ),
         ]
     )]
-    #[Permission(code: 'system:admin_user:create', name: '创建用户', menuCode: 'system_admin_user', type: 2)]
+    #[Permission(code: 'system:admin_user:create', name: '创建用户', menuCode: 'system_admin_user', type: 1)]
     public function store(Request $request): JsonResponse
     {
         $request->validate([
@@ -148,7 +148,7 @@ class AdminUserController extends BaseController
     /**
      * 更新用户
      */
-    #[Permission(code: 'system:admin_user:update', name: '更新用户', menuCode: 'system_admin_user', type: 2)]
+    #[Permission(code: 'system:admin_user:update', name: '更新用户', menuCode: 'system_admin_user', type: 1)]
     public function update(Request $request, int $id): JsonResponse
     {
         $request->validate([
@@ -171,7 +171,7 @@ class AdminUserController extends BaseController
     /**
      * 删除用户
      */
-    #[Permission(code: 'system:admin_user:delete', name: '删除用户', menuCode: 'system_admin_user', type: 2)]
+    #[Permission(code: 'system:admin_user:delete', name: '删除用户', menuCode: 'system_admin_user', type: 1)]
     public function destroy(int $id): JsonResponse
     {
         $result = $this->adminUserService->delete($id);
