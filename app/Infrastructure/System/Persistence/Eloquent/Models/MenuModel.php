@@ -13,11 +13,24 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $parent_id
  * @property string $code
  * @property string $name
+ * @property int $type
+ * @property string $route_name
  * @property string $path
  * @property string $component
+ * @property string $redirect
  * @property string $icon
+ * @property string $right_icon
+ * @property string $enter_transition
+ * @property string $leave_transition
+ * @property string $active_menu
+ * @property bool $is_show
+ * @property bool $show_parent
+ * @property bool $is_cache
+ * @property bool $is_tab
+ * @property bool $is_affix
+ * @property string $iframe_url
+ * @property bool $iframe_loading
  * @property int $sort
- * @property int $type
  * @property int $status
  * @property \Carbon\Carbon $created_at
  * @property \Carbon\Carbon $updated_at
@@ -30,18 +43,37 @@ class MenuModel extends Model
         'parent_id',
         'code',
         'name',
+        'type',
+        'route_name',
         'path',
         'component',
+        'redirect',
         'icon',
+        'right_icon',
+        'enter_transition',
+        'leave_transition',
+        'active_menu',
+        'is_show',
+        'show_parent',
+        'is_cache',
+        'is_tab',
+        'is_affix',
+        'iframe_url',
+        'iframe_loading',
         'sort',
-        'type',
         'status',
     ];
 
     protected $casts = [
         'parent_id' => 'integer',
-        'sort' => 'integer',
         'type' => 'integer',
+        'is_show' => 'boolean',
+        'show_parent' => 'boolean',
+        'is_cache' => 'boolean',
+        'is_tab' => 'boolean',
+        'is_affix' => 'boolean',
+        'iframe_loading' => 'boolean',
+        'sort' => 'integer',
         'status' => 'integer',
     ];
 

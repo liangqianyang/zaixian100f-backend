@@ -25,17 +25,17 @@ class AuthController extends BaseController
     #[OA\Post(
         path: '/api/admin/login',
         summary: '用户登录',
-        tags: ['认证管理'],
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(
                 required: ['username', 'password'],
                 properties: [
-                    new OA\Property(property: 'username', type: 'string', example: 'admin', description: '用户名'),
-                    new OA\Property(property: 'password', type: 'string', example: '123456', description: '密码'),
+                    new OA\Property(property: 'username', description: '用户名', type: 'string', example: 'admin'),
+                    new OA\Property(property: 'password', description: '密码', type: 'string', example: '123456'),
                 ]
             )
         ),
+        tags: ['认证管理'],
         responses: [
             new OA\Response(
                 response: 200,
@@ -49,8 +49,6 @@ class AuthController extends BaseController
                             properties: [
                                 new OA\Property(property: 'token', type: 'string', example: 'eyJ0eXAiOiJKV1QiLCJhbGc...'),
                                 new OA\Property(property: 'user', ref: '#/components/schemas/AdminUser'),
-                                new OA\Property(property: 'menus', type: 'array', items: new OA\Items(type: 'object')),
-                                new OA\Property(property: 'permissions', type: 'array', items: new OA\Items(type: 'string')),
                             ],
                             type: 'object'
                         ),

@@ -34,11 +34,24 @@ class MenuService
             $data['code'],
             $data['name'],
             new MenuId($data['parent_id'] ?? 0),
+            $data['type'] ?? Menu::TYPE_MENU,
+            $data['route_name'] ?? '',
             $data['path'] ?? '',
             $data['component'] ?? '',
+            $data['redirect'] ?? '',
             $data['icon'] ?? '',
-            $data['sort'] ?? 0,
-            $data['type'] ?? Menu::TYPE_MENU,
+            $data['right_icon'] ?? '',
+            $data['enter_transition'] ?? '',
+            $data['leave_transition'] ?? '',
+            $data['active_menu'] ?? '',
+            $data['is_show'] ?? true,
+            $data['show_parent'] ?? true,
+            $data['is_cache'] ?? false,
+            $data['is_tab'] ?? true,
+            $data['is_affix'] ?? false,
+            $data['iframe_url'] ?? '',
+            $data['iframe_loading'] ?? true,
+            $data['sort'] ?? 99,
             new Status($data['status'] ?? Status::ENABLED)
         );
 
@@ -73,6 +86,14 @@ class MenuService
             $menu->setParentId(new MenuId($data['parent_id']));
         }
 
+        if (isset($data['type'])) {
+            $menu->setType($data['type']);
+        }
+
+        if (isset($data['route_name'])) {
+            $menu->setRouteName($data['route_name']);
+        }
+
         if (isset($data['path'])) {
             $menu->setPath($data['path']);
         }
@@ -81,16 +102,60 @@ class MenuService
             $menu->setComponent($data['component']);
         }
 
+        if (isset($data['redirect'])) {
+            $menu->setRedirect($data['redirect']);
+        }
+
         if (isset($data['icon'])) {
             $menu->setIcon($data['icon']);
         }
 
-        if (isset($data['sort'])) {
-            $menu->setSort($data['sort']);
+        if (isset($data['right_icon'])) {
+            $menu->setRightIcon($data['right_icon']);
         }
 
-        if (isset($data['type'])) {
-            $menu->setType($data['type']);
+        if (isset($data['enter_transition'])) {
+            $menu->setEnterTransition($data['enter_transition']);
+        }
+
+        if (isset($data['leave_transition'])) {
+            $menu->setLeaveTransition($data['leave_transition']);
+        }
+
+        if (isset($data['active_menu'])) {
+            $menu->setActiveMenu($data['active_menu']);
+        }
+
+        if (array_key_exists('is_show', $data)) {
+            $menu->setIsShow((bool) $data['is_show']);
+        }
+
+        if (array_key_exists('show_parent', $data)) {
+            $menu->setShowParent((bool) $data['show_parent']);
+        }
+
+        if (array_key_exists('is_cache', $data)) {
+            $menu->setIsCache((bool) $data['is_cache']);
+        }
+
+        if (array_key_exists('is_tab', $data)) {
+            $menu->setIsTab((bool) $data['is_tab']);
+        }
+
+        if (array_key_exists('is_affix', $data)) {
+            $menu->setIsAffix((bool) $data['is_affix']);
+        }
+
+        if (isset($data['iframe_url'])) {
+            $menu->setIframeUrl($data['iframe_url']);
+        }
+
+        if (array_key_exists('iframe_loading', $data)) {
+            $menu->setIframeLoading((bool) $data['iframe_loading']);
+        }
+
+        if (isset($data['sort'])) {
+            $menu->setSort($data['sort']);
         }
 
         if (isset($data['status'])) {

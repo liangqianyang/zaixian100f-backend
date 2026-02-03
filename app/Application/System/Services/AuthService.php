@@ -50,13 +50,6 @@ class AuthService
         $model = AdminUserModel::find($userId);
         $token = JWTAuth::fromUser($model);
 
-        // 获取用户可访问的菜单
-        $menus = $this->authorizationService->getUserMenuTree($userId);
-        $menuData = $this->formatMenuTree($menus);
-
-        // 获取用户按钮权限
-        $permissions = $this->authorizationService->getUserButtonPermissions($userId);
-
         return [
             'token' => $token,
             'user' => [
@@ -67,8 +60,6 @@ class AuthService
                 'phone' => $user->getPhone()->getValue(),
                 'avatar' => $user->getAvatar(),
             ],
-            'menus' => $menuData,
-            'permissions' => $permissions,
         ];
     }
 
@@ -145,10 +136,32 @@ class AuthService
                 'id' => $menu->getId()?->getValue(),
                 'code' => $menu->getCode(),
                 'name' => $menu->getName(),
+                'type' => $menu->getType(),
+                // 路由相关
+                'route_name' => $menu->getRouteName(),
                 'path' => $menu->getPath(),
                 'component' => $menu->getComponent(),
+                'redirect' => $menu->getRedirect(),
+                // 图标
                 'icon' => $menu->getIcon(),
-                'type' => $menu->getType(),
+                'right_icon' => $menu->getRightIcon(),
+                // 动画
+                'enter_transition' => $menu->getEnterTransition(),
+                'leave_transition' => $menu->getLeaveTransition(),
+                // 菜单激活
+                'active_menu' => $menu->getActiveMenu(),
+                // 显示控制
+                'is_show' => $menu->getIsShow(),
+                'show_parent' => $menu->getShowParent(),
+                'is_cache' => $menu->getIsCache(),
+                'is_tab' => $menu->getIsTab(),
+                'is_affix' => $menu->getIsAffix(),
+                // iframe
+                'iframe_url' => $menu->getIframeUrl(),
+                'iframe_loading' => $menu->getIframeLoading(),
+                // 排序
+                'sort' => $menu->getSort(),
+                // 子菜单
                 'children' => $this->formatMenuTree($menu->getChildren()),
             ];
             $result[] = $item;

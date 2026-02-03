@@ -13,19 +13,49 @@ use DateTimeImmutable;
  */
 class Menu
 {
-    public const int TYPE_DIRECTORY = 1;
-    public const int TYPE_MENU = 2;
+    // 菜单类型常量
+    public const int TYPE_MENU = 1;
+    public const int TYPE_IFRAME = 2;
+    public const int TYPE_BUTTON = 3;
 
     private ?MenuId $id = null;
     private MenuId $parentId;
     private string $code;
     private string $name;
+    private int $type;
+
+    // 路由相关
+    private string $routeName;
     private string $path;
     private string $component;
+    private string $redirect;
+
+    // 图标相关
     private string $icon;
+    private string $rightIcon;
+
+    // 动画相关
+    private string $enterTransition;
+    private string $leaveTransition;
+
+    // 菜单激活
+    private string $activeMenu;
+
+    // 显示控制
+    private bool $isShow;
+    private bool $showParent;
+    private bool $isCache;
+    private bool $isTab;
+    private bool $isAffix;
+
+    // iframe 相关
+    private string $iframeUrl;
+    private bool $iframeLoading;
+
+    // 排序与状态
     private int $sort;
-    private int $type;
     private Status $status;
+
     private ?DateTimeImmutable $createdAt = null;
     private ?DateTimeImmutable $updatedAt = null;
 
@@ -36,21 +66,47 @@ class Menu
         string $code,
         string $name,
         ?MenuId $parentId = null,
+        int $type = self::TYPE_MENU,
+        string $routeName = '',
         string $path = '',
         string $component = '',
+        string $redirect = '',
         string $icon = '',
-        int $sort = 0,
-        int $type = self::TYPE_MENU,
+        string $rightIcon = '',
+        string $enterTransition = '',
+        string $leaveTransition = '',
+        string $activeMenu = '',
+        bool $isShow = true,
+        bool $showParent = true,
+        bool $isCache = false,
+        bool $isTab = true,
+        bool $isAffix = false,
+        string $iframeUrl = '',
+        bool $iframeLoading = true,
+        int $sort = 99,
         ?Status $status = null
     ) {
         $this->code = $code;
         $this->name = $name;
         $this->parentId = $parentId ?? new MenuId(0);
+        $this->type = $type;
+        $this->routeName = $routeName;
         $this->path = $path;
         $this->component = $component;
+        $this->redirect = $redirect;
         $this->icon = $icon;
+        $this->rightIcon = $rightIcon;
+        $this->enterTransition = $enterTransition;
+        $this->leaveTransition = $leaveTransition;
+        $this->activeMenu = $activeMenu;
+        $this->isShow = $isShow;
+        $this->showParent = $showParent;
+        $this->isCache = $isCache;
+        $this->isTab = $isTab;
+        $this->isAffix = $isAffix;
+        $this->iframeUrl = $iframeUrl;
+        $this->iframeLoading = $iframeLoading;
         $this->sort = $sort;
-        $this->type = $type;
         $this->status = $status ?? Status::enabled();
     }
 
@@ -144,14 +200,155 @@ class Menu
         $this->type = $type;
     }
 
-    public function isDirectory(): bool
-    {
-        return $this->type === self::TYPE_DIRECTORY;
-    }
-
     public function isMenu(): bool
     {
         return $this->type === self::TYPE_MENU;
+    }
+
+    public function isIframe(): bool
+    {
+        return $this->type === self::TYPE_IFRAME;
+    }
+
+    public function isButton(): bool
+    {
+        return $this->type === self::TYPE_BUTTON;
+    }
+
+    // 路由相关
+    public function getRouteName(): string
+    {
+        return $this->routeName;
+    }
+
+    public function setRouteName(string $routeName): void
+    {
+        $this->routeName = $routeName;
+    }
+
+    public function getRedirect(): string
+    {
+        return $this->redirect;
+    }
+
+    public function setRedirect(string $redirect): void
+    {
+        $this->redirect = $redirect;
+    }
+
+    // 图标相关
+    public function getRightIcon(): string
+    {
+        return $this->rightIcon;
+    }
+
+    public function setRightIcon(string $rightIcon): void
+    {
+        $this->rightIcon = $rightIcon;
+    }
+
+    // 动画相关
+    public function getEnterTransition(): string
+    {
+        return $this->enterTransition;
+    }
+
+    public function setEnterTransition(string $enterTransition): void
+    {
+        $this->enterTransition = $enterTransition;
+    }
+
+    public function getLeaveTransition(): string
+    {
+        return $this->leaveTransition;
+    }
+
+    public function setLeaveTransition(string $leaveTransition): void
+    {
+        $this->leaveTransition = $leaveTransition;
+    }
+
+    // 菜单激活
+    public function getActiveMenu(): string
+    {
+        return $this->activeMenu;
+    }
+
+    public function setActiveMenu(string $activeMenu): void
+    {
+        $this->activeMenu = $activeMenu;
+    }
+
+    // 显示控制
+    public function getIsShow(): bool
+    {
+        return $this->isShow;
+    }
+
+    public function setIsShow(bool $isShow): void
+    {
+        $this->isShow = $isShow;
+    }
+
+    public function getShowParent(): bool
+    {
+        return $this->showParent;
+    }
+
+    public function setShowParent(bool $showParent): void
+    {
+        $this->showParent = $showParent;
+    }
+
+    public function getIsCache(): bool
+    {
+        return $this->isCache;
+    }
+
+    public function setIsCache(bool $isCache): void
+    {
+        $this->isCache = $isCache;
+    }
+
+    public function getIsTab(): bool
+    {
+        return $this->isTab;
+    }
+
+    public function setIsTab(bool $isTab): void
+    {
+        $this->isTab = $isTab;
+    }
+
+    public function getIsAffix(): bool
+    {
+        return $this->isAffix;
+    }
+
+    public function setIsAffix(bool $isAffix): void
+    {
+        $this->isAffix = $isAffix;
+    }
+
+    // iframe 相关
+    public function getIframeUrl(): string
+    {
+        return $this->iframeUrl;
+    }
+
+    public function setIframeUrl(string $iframeUrl): void
+    {
+        $this->iframeUrl = $iframeUrl;
+    }
+
+    public function getIframeLoading(): bool
+    {
+        return $this->iframeLoading;
+    }
+
+    public function setIframeLoading(bool $iframeLoading): void
+    {
+        $this->iframeLoading = $iframeLoading;
     }
 
     public function getStatus(): Status

@@ -11,15 +11,15 @@ use OpenApi\Attributes as OA;
  */
 #[OA\Info(
     version: '1.0.0',
-    title: '计算中台 RBAC 权限管理系统 API',
-    description: '基于 Laravel 11 + DDD 架构的 RBAC 权限管理系统 API 文档',
+    title: '元算点中台管理系统 API',
+    description: '基于 Laravel 11 + DDD 架构的元算点中台管理系统API 文档',
     contact: new OA\Contact(
         name: 'API Support',
         email: 'support@example.com'
     ),
 )]
 #[OA\Server(
-    url: 'http://localhost',
+    url: 'http://www.calculation.cn',
     description: '本地开发环境'
 )]
 #[OA\SecurityScheme(

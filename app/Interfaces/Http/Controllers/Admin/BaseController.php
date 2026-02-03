@@ -16,6 +16,8 @@ abstract class BaseController extends Controller
      * 成功响应
      *
      * @param mixed $data
+     * @param string $message
+     * @return JsonResponse
      */
     protected function success(mixed $data = null, string $message = '操作成功'): JsonResponse
     {
@@ -34,13 +36,17 @@ abstract class BaseController extends Controller
         return response()->json([
             'code' => $code,
             'message' => $message,
-        ], $code >= 400 ? $code : 200);
+        ], $code);
     }
 
     /**
      * 分页响应
      *
-     * @param array<mixed> $data
+     * @param array $data
+     * @param int $total
+     * @param int $page
+     * @param int $perPage
+     * @return JsonResponse
      */
     protected function paginate(array $data, int $total, int $page = 1, int $perPage = 15): JsonResponse
     {

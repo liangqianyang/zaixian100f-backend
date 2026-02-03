@@ -94,22 +94,22 @@ class AdminUserController extends BaseController
         path: '/api/admin/admin-users',
         summary: '创建用户',
         security: [['BearerAuth' => []]],
-        tags: ['用户管理'],
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(
                 required: ['username', 'password'],
                 properties: [
-                    new OA\Property(property: 'username', type: 'string', example: 'test_user', description: '用户名'),
-                    new OA\Property(property: 'password', type: 'string', example: '123456', description: '密码'),
-                    new OA\Property(property: 'realname', type: 'string', example: '测试用户', description: '真实姓名'),
-                    new OA\Property(property: 'email', type: 'string', example: 'test@example.com', description: '邮箱'),
-                    new OA\Property(property: 'phone', type: 'string', example: '13800138001', description: '手机号'),
-                    new OA\Property(property: 'status', type: 'integer', example: 1, description: '状态 1启用 0禁用'),
-                    new OA\Property(property: 'role_ids', type: 'array', items: new OA\Items(type: 'integer'), example: [1], description: '角色ID列表'),
+                    new OA\Property(property: 'username', description: '用户名', type: 'string', example: 'test_user'),
+                    new OA\Property(property: 'password', description: '密码', type: 'string', example: '123456'),
+                    new OA\Property(property: 'realname', description: '真实姓名', type: 'string', example: '测试用户'),
+                    new OA\Property(property: 'email', description: '邮箱', type: 'string', example: 'test@example.com'),
+                    new OA\Property(property: 'phone', description: '手机号', type: 'string', example: '13800138001'),
+                    new OA\Property(property: 'status', description: '状态 1启用 0禁用', type: 'integer', example: 1),
+                    new OA\Property(property: 'role_ids', description: '角色ID列表', type: 'array', items: new OA\Items(type: 'integer'), example: [1]),
                 ]
             )
         ),
+        tags: ['用户管理'],
         responses: [
             new OA\Response(
                 response: 200,
