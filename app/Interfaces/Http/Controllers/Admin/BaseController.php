@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Interfaces\Http\Controllers\Admin;
 
+use App\Domain\Shared\Exceptions\BusinessException;
+use App\Domain\Shared\Exceptions\ErrorCodeInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
 
@@ -30,13 +32,54 @@ abstract class BaseController extends Controller
 
     /**
      * 错误响应
+     *
+     * @param ErrorCodeInterface|int $code 错误码枚举或整数错误码
+     * @param string|null $message 错误消息
+     * @param mixed $data 附加数据
+     * @param int $httpStatus HTTP 状态码
+     * @return JsonResponse
      */
-    protected function error(string $message = '操作失败', int $code = 400): JsonResponse
-    {
+    protected function error(
+        ErrorCodeInterface|int|string $code = 100004,
+        ?string $message = null,
+        mixed $data = null,
+        int $httpStatus = 400
+    ): JsonResponse {
+        // 兼容旧版调用方式: error('消息')
+        if (is_string($code)) {
+            $message = $code;
+            $code = 100004;
+        }
+
+        if ($code instanceof ErrorCodeInterface) {
+            $businessCode = $code->getCode();
+            $message = $message ?? $code->getMessage();
+        } else {
+            $businessCode = $code;
+            $message = $message ?? '操作失败';
+        }
+
         return response()->json([
-            'code' => $code,
+            'code' => $businessCode,
             'message' => $message,
-        ], $code);
+            'data' => $data,
+        ], $httpStatus);
+    }
+
+    /**
+     * 抛出业务异常
+     *
+     * @param ErrorCodeInterface|int $code 错误码枚举或整数错误码
+     * @param string|null $message 错误消息
+     * @param mixed $data 附加数据
+     * @throws BusinessException
+     */
+    protected function fail(
+        ErrorCodeInterface|int $code,
+        ?string $message = null,
+        mixed $data = null
+    ): never {
+        throw new BusinessException($code, $message, $data);
     }
 
     /**
