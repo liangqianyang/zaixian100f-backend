@@ -9,6 +9,7 @@ use App\Domain\System\Entities\Permission as PermissionEntity;
 use App\Domain\System\Repositories\MenuRepositoryInterface;
 use App\Interfaces\Http\Requests\Admin\StorePermissionRequest;
 use App\Interfaces\Http\Requests\Admin\UpdatePermissionRequest;
+use App\Interfaces\Http\Resources\Admin\PermissionResource;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,9 +19,6 @@ use Illuminate\Http\Request;
  */
 class PermissionController extends BaseController
 {
-    /** @var array<int, string> 菜单名称缓存 */
-    private array $menuNameCache = [];
-
     public function __construct(
         private PermissionService $permissionService,
         private MenuRepositoryInterface $menuRepository
@@ -40,9 +38,13 @@ class PermissionController extends BaseController
         $result = $this->permissionService->paginate($filters, $page, $perPage);
 
         // 预加载菜单名称
-        $this->preloadMenuNames($result['data']);
+        $menuNameCache = $this->buildMenuNameCache($result['data']);
 
-        $data = array_map(fn($permission) => $this->formatPermission($permission), $result['data']);
+        $data = array_map(
+            fn($permission) => (new PermissionResource($permission))
+                ->setMenuNameCache($menuNameCache),
+            $result['data']
+        );
 
         return $this->paginate($data, $result['total'], $page, $perPage);
     }
@@ -51,11 +53,14 @@ class PermissionController extends BaseController
      * 所有启用权限
      */
     #[Permission(code: 'system:permission:all', name: '所有启用权限', menuCode: 'system_permission')]
-    public function all(): JsonResponse
+    public function all(Request $request): JsonResponse
     {
         $permissions = $this->permissionService->findAllEnabled();
 
-        $data = array_map(fn($permission) => $this->formatPermission($permission), $permissions);
+        $data = array_map(
+            fn($permission) => new PermissionResource($permission),
+            $permissions
+        );
 
         return $this->success($data);
     }
@@ -64,7 +69,7 @@ class PermissionController extends BaseController
      * 权限详情
      */
     #[Permission(code: 'system:permission:show', name: '权限详情', menuCode: 'system_permission')]
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         $permission = $this->permissionService->findById($id);
 
@@ -72,7 +77,7 @@ class PermissionController extends BaseController
             return $this->error('权限不存在', 404);
         }
 
-        return $this->success($this->formatPermission($permission));
+        return $this->success(new PermissionResource($permission));
     }
 
     /**
@@ -83,7 +88,7 @@ class PermissionController extends BaseController
     {
         try {
             $permission = $this->permissionService->create($request->all());
-            return $this->success($this->formatPermission($permission), '创建成功');
+            return $this->success(new PermissionResource($permission), '创建成功');
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
@@ -97,7 +102,7 @@ class PermissionController extends BaseController
     {
         try {
             $permission = $this->permissionService->update($id, $request->all());
-            return $this->success($this->formatPermission($permission), '更新成功');
+            return $this->success(new PermissionResource($permission), '更新成功');
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
@@ -123,49 +128,27 @@ class PermissionController extends BaseController
     }
 
     /**
-     * 格式化权限数据
-     *
-     * @return array<string, mixed>
-     */
-    private function formatPermission(PermissionEntity $permission): array
-    {
-        $menuId = $permission->getMenuId()->getValue();
-
-        return [
-            'id' => $permission->getId()?->getValue(),
-            'name' => $permission->getName(),
-            'code' => $permission->getCode(),
-            'menu_id' => $menuId,
-            'menu_name' => $this->menuNameCache[$menuId] ?? '',
-            'description' => $permission->getDescription(),
-            'type' => $permission->getType(),
-            'path' => $permission->getPath(),
-            'method' => $permission->getMethod(),
-            'sort' => $permission->getSort(),
-            'status' => $permission->getStatus()->getValue(),
-            'created_at' => $permission->getCreatedAt()?->format('Y-m-d H:i:s'),
-            'updated_at' => $permission->getUpdatedAt()?->format('Y-m-d H:i:s'),
-        ];
-    }
-
-    /**
-     * 预加载菜单名称
+     * 构建菜单名称缓存
      *
      * @param PermissionEntity[] $permissions
+     * @return array<int, string>
      */
-    private function preloadMenuNames(array $permissions): void
+    private function buildMenuNameCache(array $permissions): array
     {
         $menuIds = array_unique(array_filter(
             array_map(fn($p) => $p->getMenuId()->getValue(), $permissions)
         ));
 
         if (empty($menuIds)) {
-            return;
+            return [];
         }
 
+        $cache = [];
         $menus = $this->menuRepository->findByIds($menuIds);
         foreach ($menus as $menu) {
-            $this->menuNameCache[$menu->getId()->getValue()] = $menu->getName();
+            $cache[$menu->getId()->getValue()] = $menu->getName();
         }
+
+        return $cache;
     }
 }

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Interfaces\Http\Controllers\Admin;
 
 use App\Application\System\Services\RoleService;
-use App\Domain\System\Entities\Role;
 use App\Interfaces\Http\Requests\Admin\StoreRoleRequest;
 use App\Interfaces\Http\Requests\Admin\UpdateRoleRequest;
+use App\Interfaces\Http\Resources\Admin\RoleResource;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +34,10 @@ class RoleController extends BaseController
 
         $result = $this->roleService->paginate($filters, $page, $perPage);
 
-        $data = array_map(fn($role) => $this->formatRole($role), $result['data']);
+        $data = array_map(
+            fn($role) => new RoleResource($role),
+            $result['data']
+        );
 
         return $this->paginate($data, $result['total'], $page, $perPage);
     }
@@ -43,11 +46,14 @@ class RoleController extends BaseController
      * 所有启用角色
      */
     #[Permission(code: 'system:role:all', name: '所有启用角色', menuCode: 'system_role')]
-    public function all(): JsonResponse
+    public function all(Request $request): JsonResponse
     {
         $roles = $this->roleService->findAllEnabled();
 
-        $data = array_map(fn($role) => $this->formatRole($role), $roles);
+        $data = array_map(
+            fn($role) => new RoleResource($role),
+            $roles
+        );
 
         return $this->success($data);
     }
@@ -56,7 +62,7 @@ class RoleController extends BaseController
      * 角色详情
      */
     #[Permission(code: 'system:role:show', name: '角色详情', menuCode: 'system_role')]
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         $role = $this->roleService->findById($id);
 
@@ -64,7 +70,7 @@ class RoleController extends BaseController
             return $this->error('角色不存在', 404);
         }
 
-        return $this->success($this->formatRole($role));
+        return $this->success(new RoleResource($role));
     }
 
     /**
@@ -75,7 +81,7 @@ class RoleController extends BaseController
     {
         try {
             $role = $this->roleService->create($request->all());
-            return $this->success($this->formatRole($role), '创建成功');
+            return $this->success(new RoleResource($role), '创建成功');
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
@@ -89,7 +95,7 @@ class RoleController extends BaseController
     {
         try {
             $role = $this->roleService->update($id, $request->all());
-            return $this->success($this->formatRole($role), '更新成功');
+            return $this->success(new RoleResource($role), '更新成功');
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
@@ -112,24 +118,5 @@ class RoleController extends BaseController
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
-    }
-
-    /**
-     * 格式化角色数据
-     *
-     * @return array<string, mixed>
-     */
-    private function formatRole(Role $role): array
-    {
-        return [
-            'id' => $role->getId()?->getValue(),
-            'name' => $role->getName(),
-            'description' => $role->getDescription(),
-            'sort' => $role->getSort(),
-            'status' => $role->getStatus()->getValue(),
-            'permission_ids' => $role->getPermissionIds(),
-            'created_at' => $role->getCreatedAt()?->format('Y-m-d H:i:s'),
-            'updated_at' => $role->getUpdatedAt()?->format('Y-m-d H:i:s'),
-        ];
     }
 }

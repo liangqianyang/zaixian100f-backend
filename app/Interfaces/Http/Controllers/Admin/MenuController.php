@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Interfaces\Http\Controllers\Admin;
 
 use App\Application\System\Services\MenuService;
-use App\Domain\System\Entities\Menu;
 use App\Interfaces\Http\Requests\Admin\StoreMenuRequest;
 use App\Interfaces\Http\Requests\Admin\UpdateMenuRequest;
+use App\Interfaces\Http\Resources\Admin\MenuResource;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +34,10 @@ class MenuController extends BaseController
 
         $result = $this->menuService->paginate($filters, $page, $perPage);
 
-        $data = array_map(fn($menu) => $this->formatMenu($menu), $result['data']);
+        $data = array_map(
+            fn($menu) => new MenuResource($menu),
+            $result['data']
+        );
 
         return $this->paginate($data, $result['total'], $page, $perPage);
     }
@@ -43,18 +46,18 @@ class MenuController extends BaseController
      * 菜单树
      */
     #[Permission(code: 'system:menu:tree', name: '菜单树', menuCode: 'system_menu')]
-    public function tree(): JsonResponse
+    public function tree(Request $request): JsonResponse
     {
         $tree = $this->menuService->getTree();
 
-        return $this->success($this->formatMenuTree($tree));
+        return $this->success(MenuResource::collectionToTreeArray($tree, $request));
     }
 
     /**
      * 菜单详情
      */
     #[Permission(code: 'system:menu:show', name: '菜单详情', menuCode: 'system_menu')]
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         $menu = $this->menuService->findById($id);
 
@@ -62,7 +65,7 @@ class MenuController extends BaseController
             return $this->error('菜单不存在', 404);
         }
 
-        return $this->success($this->formatMenu($menu));
+        return $this->success(new MenuResource($menu));
     }
 
     /**
@@ -73,7 +76,7 @@ class MenuController extends BaseController
     {
         try {
             $menu = $this->menuService->create($request->all());
-            return $this->success($this->formatMenu($menu), '创建成功');
+            return $this->success(new MenuResource($menu), '创建成功');
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
@@ -87,7 +90,7 @@ class MenuController extends BaseController
     {
         try {
             $menu = $this->menuService->update($id, $request->all());
-            return $this->success($this->formatMenu($menu), '更新成功');
+            return $this->success(new MenuResource($menu), '更新成功');
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
@@ -110,58 +113,5 @@ class MenuController extends BaseController
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
-    }
-
-    /**
-     * 格式化菜单数据
-     *
-     * @return array<string, mixed>
-     */
-    private function formatMenu(Menu $menu): array
-    {
-        return [
-            'id' => $menu->getId()?->getValue(),
-            'code' => $menu->getCode(),
-            'name' => $menu->getName(),
-            'parent_id' => $menu->getParentId()->getValue(),
-            'type' => $menu->getType(),
-            'route_name' => $menu->getRouteName(),
-            'path' => $menu->getPath(),
-            'component' => $menu->getComponent(),
-            'redirect' => $menu->getRedirect(),
-            'icon' => $menu->getIcon(),
-            'right_icon' => $menu->getRightIcon(),
-            'enter_transition' => $menu->getEnterTransition(),
-            'leave_transition' => $menu->getLeaveTransition(),
-            'active_menu' => $menu->getActiveMenu(),
-            'is_show' => $menu->getIsShow(),
-            'show_parent' => $menu->getShowParent(),
-            'is_cache' => $menu->getIsCache(),
-            'is_tab' => $menu->getIsTab(),
-            'is_affix' => $menu->getIsAffix(),
-            'iframe_url' => $menu->getIframeUrl(),
-            'iframe_loading' => $menu->getIframeLoading(),
-            'sort' => $menu->getSort(),
-            'status' => $menu->getStatus()->getValue(),
-            'created_at' => $menu->getCreatedAt()?->format('Y-m-d H:i:s'),
-            'updated_at' => $menu->getUpdatedAt()?->format('Y-m-d H:i:s'),
-        ];
-    }
-
-    /**
-     * 格式化菜单树数据（递归）
-     *
-     * @param Menu[] $menus
-     * @return array<array<string, mixed>>
-     */
-    private function formatMenuTree(array $menus): array
-    {
-        $result = [];
-        foreach ($menus as $menu) {
-            $item = $this->formatMenu($menu);
-            $item['children'] = $this->formatMenuTree($menu->getChildren());
-            $result[] = $item;
-        }
-        return $result;
     }
 }

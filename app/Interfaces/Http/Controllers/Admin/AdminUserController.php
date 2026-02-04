@@ -7,6 +7,7 @@ namespace App\Interfaces\Http\Controllers\Admin;
 use App\Application\System\Services\AdminUserService;
 use App\Interfaces\Http\Requests\Admin\StoreAdminUserRequest;
 use App\Interfaces\Http\Requests\Admin\UpdateAdminUserRequest;
+use App\Interfaces\Http\Resources\Admin\AdminUserResource;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,7 +34,10 @@ class AdminUserController extends BaseController
 
         $result = $this->adminUserService->paginate($filters, $page, $perPage);
 
-        $data = array_map(fn($user) => $this->formatUser($user), $result['data']);
+        $data = array_map(
+            fn($user) => new AdminUserResource($user),
+            $result['data']
+        );
 
         return $this->paginate($data, $result['total'], $page, $perPage);
     }
@@ -42,7 +46,7 @@ class AdminUserController extends BaseController
      * 用户详情
      */
     #[Permission(code: 'system:admin_user:show', name: '用户详情', menuCode: 'system_admin_user')]
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         $user = $this->adminUserService->findById($id);
 
@@ -50,7 +54,7 @@ class AdminUserController extends BaseController
             return $this->error('用户不存在', 404);
         }
 
-        return $this->success($this->formatUser($user));
+        return $this->success(new AdminUserResource($user));
     }
 
     /**
@@ -61,7 +65,7 @@ class AdminUserController extends BaseController
     {
         try {
             $user = $this->adminUserService->create($request->all());
-            return $this->success($this->formatUser($user), '创建成功');
+            return $this->success(new AdminUserResource($user), '创建成功');
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
@@ -75,7 +79,7 @@ class AdminUserController extends BaseController
     {
         try {
             $user = $this->adminUserService->update($id, $request->all());
-            return $this->success($this->formatUser($user), '更新成功');
+            return $this->success(new AdminUserResource($user), '更新成功');
         } catch (\InvalidArgumentException $e) {
             return $this->error($e->getMessage());
         }
@@ -94,26 +98,5 @@ class AdminUserController extends BaseController
         }
 
         return $this->success(null, '删除成功');
-    }
-
-    /**
-     * 格式化用户数据
-     *
-     * @return array<string, mixed>
-     */
-    private function formatUser(\App\Domain\System\Entities\AdminUser $user): array
-    {
-        return [
-            'id' => $user->getId()?->getValue(),
-            'username' => $user->getUsername(),
-            'realname' => $user->getRealname(),
-            'email' => $user->getEmail()->getValue(),
-            'phone' => $user->getPhone()->getValue(),
-            'avatar' => $user->getAvatar(),
-            'status' => $user->getStatus()->getValue(),
-            'role_ids' => $user->getRoleIds(),
-            'created_at' => $user->getCreatedAt()?->format('Y-m-d H:i:s'),
-            'updated_at' => $user->getUpdatedAt()?->format('Y-m-d H:i:s'),
-        ];
     }
 }
