@@ -9,7 +9,6 @@ use App\Domain\System\Entities\Menu;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use OpenApi\Attributes as OA;
 
 /**
  * 菜单管理控制器
@@ -24,41 +23,6 @@ class MenuController extends BaseController
     /**
      * 菜单列表
      */
-    #[OA\Get(
-        path: '/api/admin/menus',
-        summary: '菜单列表',
-        security: [['BearerAuth' => []]],
-        tags: ['菜单管理'],
-        parameters: [
-            new OA\Parameter(name: 'name', in: 'query', description: '菜单名称筛选', schema: new OA\Schema(type: 'string')),
-            new OA\Parameter(name: 'code', in: 'query', description: '菜单编码筛选', schema: new OA\Schema(type: 'string')),
-            new OA\Parameter(name: 'status', in: 'query', description: '状态筛选', schema: new OA\Schema(type: 'integer')),
-            new OA\Parameter(name: 'page', in: 'query', description: '页码', schema: new OA\Schema(type: 'integer', default: 1)),
-            new OA\Parameter(name: 'per_page', in: 'query', description: '每页数量', schema: new OA\Schema(type: 'integer', default: 15)),
-        ],
-        responses: [
-            new OA\Response(
-                response: 200,
-                description: '成功',
-                content: new OA\JsonContent(
-                    properties: [
-                        new OA\Property(property: 'code', type: 'integer', example: 0),
-                        new OA\Property(property: 'message', type: 'string', example: '成功'),
-                        new OA\Property(
-                            property: 'data',
-                            properties: [
-                                new OA\Property(property: 'data', type: 'array', items: new OA\Items(type: 'object')),
-                                new OA\Property(property: 'total', type: 'integer', example: 100),
-                                new OA\Property(property: 'page', type: 'integer', example: 1),
-                                new OA\Property(property: 'per_page', type: 'integer', example: 15),
-                            ],
-                            type: 'object'
-                        ),
-                    ]
-                )
-            ),
-        ]
-    )]
     #[Permission(code: 'system:menu:list', name: '菜单列表', menuCode: 'system_menu')]
     public function index(Request $request): JsonResponse
     {
@@ -76,25 +40,6 @@ class MenuController extends BaseController
     /**
      * 菜单树
      */
-    #[OA\Get(
-        path: '/api/admin/menus/tree',
-        summary: '菜单树',
-        security: [['BearerAuth' => []]],
-        tags: ['菜单管理'],
-        responses: [
-            new OA\Response(
-                response: 200,
-                description: '成功',
-                content: new OA\JsonContent(
-                    properties: [
-                        new OA\Property(property: 'code', type: 'integer', example: 0),
-                        new OA\Property(property: 'message', type: 'string', example: '成功'),
-                        new OA\Property(property: 'data', type: 'array', items: new OA\Items(type: 'object')),
-                    ]
-                )
-            ),
-        ]
-    )]
     #[Permission(code: 'system:menu:tree', name: '菜单树', menuCode: 'system_menu')]
     public function tree(): JsonResponse
     {
@@ -106,28 +51,6 @@ class MenuController extends BaseController
     /**
      * 菜单详情
      */
-    #[OA\Get(
-        path: '/api/admin/menus/{id}',
-        summary: '菜单详情',
-        security: [['BearerAuth' => []]],
-        tags: ['菜单管理'],
-        parameters: [
-            new OA\Parameter(name: 'id', in: 'path', description: '菜单ID', required: true, schema: new OA\Schema(type: 'integer')),
-        ],
-        responses: [
-            new OA\Response(
-                response: 200,
-                description: '成功',
-                content: new OA\JsonContent(
-                    properties: [
-                        new OA\Property(property: 'code', type: 'integer', example: 0),
-                        new OA\Property(property: 'message', type: 'string', example: '成功'),
-                        new OA\Property(property: 'data', type: 'object'),
-                    ]
-                )
-            ),
-        ]
-    )]
     #[Permission(code: 'system:menu:show', name: '菜单详情', menuCode: 'system_menu')]
     public function show(int $id): JsonResponse
     {
@@ -143,55 +66,6 @@ class MenuController extends BaseController
     /**
      * 创建菜单
      */
-    #[OA\Post(
-        path: '/api/admin/menus',
-        summary: '创建菜单',
-        security: [['BearerAuth' => []]],
-        tags: ['菜单管理'],
-        requestBody: new OA\RequestBody(
-            required: true,
-            content: new OA\JsonContent(
-                required: ['code', 'name'],
-                properties: [
-                    new OA\Property(property: 'code', type: 'string', example: 'system_user', description: '菜单编码'),
-                    new OA\Property(property: 'name', type: 'string', example: '用户管理', description: '菜单名称'),
-                    new OA\Property(property: 'parent_id', type: 'integer', example: 0, description: '父级ID'),
-                    new OA\Property(property: 'type', type: 'integer', example: 1, description: '类型 1菜单 2iframe 3按钮'),
-                    new OA\Property(property: 'route_name', type: 'string', example: 'SystemUser', description: '路由名称'),
-                    new OA\Property(property: 'path', type: 'string', example: '/system/user', description: '路由路径'),
-                    new OA\Property(property: 'component', type: 'string', example: 'system/user/index', description: '组件路径'),
-                    new OA\Property(property: 'redirect', type: 'string', example: '', description: '路由重定向'),
-                    new OA\Property(property: 'icon', type: 'string', example: 'user', description: '菜单图标'),
-                    new OA\Property(property: 'right_icon', type: 'string', example: '', description: '右侧图标'),
-                    new OA\Property(property: 'enter_transition', type: 'string', example: '', description: '进场动画'),
-                    new OA\Property(property: 'leave_transition', type: 'string', example: '', description: '离场动画'),
-                    new OA\Property(property: 'active_menu', type: 'string', example: '', description: '菜单激活路径'),
-                    new OA\Property(property: 'is_show', type: 'boolean', example: true, description: '是否显示菜单'),
-                    new OA\Property(property: 'show_parent', type: 'boolean', example: true, description: '是否显示父级菜单'),
-                    new OA\Property(property: 'is_cache', type: 'boolean', example: false, description: '是否缓存页面'),
-                    new OA\Property(property: 'is_tab', type: 'boolean', example: true, description: '是否显示标签页'),
-                    new OA\Property(property: 'is_affix', type: 'boolean', example: false, description: '是否固定标签页'),
-                    new OA\Property(property: 'iframe_url', type: 'string', example: '', description: 'iframe链接地址'),
-                    new OA\Property(property: 'iframe_loading', type: 'boolean', example: true, description: 'iframe加载动画'),
-                    new OA\Property(property: 'sort', type: 'integer', example: 99, description: '排序'),
-                    new OA\Property(property: 'status', type: 'integer', example: 1, description: '状态 1启用 0禁用'),
-                ]
-            )
-        ),
-        responses: [
-            new OA\Response(
-                response: 200,
-                description: '创建成功',
-                content: new OA\JsonContent(
-                    properties: [
-                        new OA\Property(property: 'code', type: 'integer', example: 0),
-                        new OA\Property(property: 'message', type: 'string', example: '创建成功'),
-                        new OA\Property(property: 'data', type: 'object'),
-                    ]
-                )
-            ),
-        ]
-    )]
     #[Permission(code: 'system:menu:create', name: '创建菜单', menuCode: 'system_menu', type: 1)]
     public function store(Request $request): JsonResponse
     {
@@ -231,57 +105,6 @@ class MenuController extends BaseController
     /**
      * 更新菜单
      */
-    #[OA\Put(
-        path: '/api/admin/menus/{id}',
-        summary: '更新菜单',
-        security: [['BearerAuth' => []]],
-        tags: ['菜单管理'],
-        parameters: [
-            new OA\Parameter(name: 'id', in: 'path', description: '菜单ID', required: true, schema: new OA\Schema(type: 'integer')),
-        ],
-        requestBody: new OA\RequestBody(
-            required: true,
-            content: new OA\JsonContent(
-                properties: [
-                    new OA\Property(property: 'code', type: 'string', example: 'system_user', description: '菜单编码'),
-                    new OA\Property(property: 'name', type: 'string', example: '用户管理', description: '菜单名称'),
-                    new OA\Property(property: 'parent_id', type: 'integer', example: 0, description: '父级ID'),
-                    new OA\Property(property: 'type', type: 'integer', example: 1, description: '类型 1菜单 2iframe 3按钮'),
-                    new OA\Property(property: 'route_name', type: 'string', example: 'SystemUser', description: '路由名称'),
-                    new OA\Property(property: 'path', type: 'string', example: '/system/user', description: '路由路径'),
-                    new OA\Property(property: 'component', type: 'string', example: 'system/user/index', description: '组件路径'),
-                    new OA\Property(property: 'redirect', type: 'string', example: '', description: '路由重定向'),
-                    new OA\Property(property: 'icon', type: 'string', example: 'user', description: '菜单图标'),
-                    new OA\Property(property: 'right_icon', type: 'string', example: '', description: '右侧图标'),
-                    new OA\Property(property: 'enter_transition', type: 'string', example: '', description: '进场动画'),
-                    new OA\Property(property: 'leave_transition', type: 'string', example: '', description: '离场动画'),
-                    new OA\Property(property: 'active_menu', type: 'string', example: '', description: '菜单激活路径'),
-                    new OA\Property(property: 'is_show', type: 'boolean', example: true, description: '是否显示菜单'),
-                    new OA\Property(property: 'show_parent', type: 'boolean', example: true, description: '是否显示父级菜单'),
-                    new OA\Property(property: 'is_cache', type: 'boolean', example: false, description: '是否缓存页面'),
-                    new OA\Property(property: 'is_tab', type: 'boolean', example: true, description: '是否显示标签页'),
-                    new OA\Property(property: 'is_affix', type: 'boolean', example: false, description: '是否固定标签页'),
-                    new OA\Property(property: 'iframe_url', type: 'string', example: '', description: 'iframe链接地址'),
-                    new OA\Property(property: 'iframe_loading', type: 'boolean', example: true, description: 'iframe加载动画'),
-                    new OA\Property(property: 'sort', type: 'integer', example: 99, description: '排序'),
-                    new OA\Property(property: 'status', type: 'integer', example: 1, description: '状态 1启用 0禁用'),
-                ]
-            )
-        ),
-        responses: [
-            new OA\Response(
-                response: 200,
-                description: '更新成功',
-                content: new OA\JsonContent(
-                    properties: [
-                        new OA\Property(property: 'code', type: 'integer', example: 0),
-                        new OA\Property(property: 'message', type: 'string', example: '更新成功'),
-                        new OA\Property(property: 'data', type: 'object'),
-                    ]
-                )
-            ),
-        ]
-    )]
     #[Permission(code: 'system:menu:update', name: '更新菜单', menuCode: 'system_menu', type: 1)]
     public function update(Request $request, int $id): JsonResponse
     {
@@ -321,27 +144,6 @@ class MenuController extends BaseController
     /**
      * 删除菜单
      */
-    #[OA\Delete(
-        path: '/api/admin/menus/{id}',
-        summary: '删除菜单',
-        security: [['BearerAuth' => []]],
-        tags: ['菜单管理'],
-        parameters: [
-            new OA\Parameter(name: 'id', in: 'path', description: '菜单ID', required: true, schema: new OA\Schema(type: 'integer')),
-        ],
-        responses: [
-            new OA\Response(
-                response: 200,
-                description: '删除成功',
-                content: new OA\JsonContent(
-                    properties: [
-                        new OA\Property(property: 'code', type: 'integer', example: 0),
-                        new OA\Property(property: 'message', type: 'string', example: '删除成功'),
-                    ]
-                )
-            ),
-        ]
-    )]
     #[Permission(code: 'system:menu:delete', name: '删除菜单', menuCode: 'system_menu', type: 1)]
     public function destroy(int $id): JsonResponse
     {
