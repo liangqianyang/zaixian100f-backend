@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Modules\System\Domain\Services;
 
-use Modules\System\Domain\Entities\AdminUser;
 use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\Entities\Permission;
 use Modules\System\Domain\Repositories\AdminUserRepositoryInterface;
