@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Interfaces\Http\Controllers\Admin;
 
 use App\Application\System\Services\AuthService;
+use App\Interfaces\Http\Requests\Admin\LoginRequest;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 /**
  * 认证控制器
@@ -21,13 +21,8 @@ class AuthController extends BaseController
     /**
      * 用户登录
      */
-    public function login(Request $request): JsonResponse
+    public function login(LoginRequest $request): JsonResponse
     {
-        $request->validate([
-            'username' => 'required|string',
-            'password' => 'required|string',
-        ]);
-
         $result = $this->authService->login(
             $request->input('username'),
             $request->input('password')

@@ -6,6 +6,8 @@ namespace App\Interfaces\Http\Controllers\Admin;
 
 use App\Application\System\Services\MenuService;
 use App\Domain\System\Entities\Menu;
+use App\Interfaces\Http\Requests\Admin\StoreMenuRequest;
+use App\Interfaces\Http\Requests\Admin\UpdateMenuRequest;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -67,33 +69,8 @@ class MenuController extends BaseController
      * 创建菜单
      */
     #[Permission(code: 'system:menu:create', name: '创建菜单', menuCode: 'system_menu', type: 1)]
-    public function store(Request $request): JsonResponse
+    public function store(StoreMenuRequest $request): JsonResponse
     {
-        $request->validate([
-            'code' => 'required|string|max:50',
-            'name' => 'required|string|max:50',
-            'parent_id' => 'nullable|integer',
-            'type' => 'nullable|integer|in:1,2',
-            'route_name' => 'nullable|string|max:100',
-            'path' => 'nullable|string|max:255',
-            'component' => 'nullable|string|max:255',
-            'redirect' => 'nullable|string|max:255',
-            'icon' => 'nullable|string|max:100',
-            'right_icon' => 'nullable|string|max:100',
-            'enter_transition' => 'nullable|string|max:50',
-            'leave_transition' => 'nullable|string|max:50',
-            'active_menu' => 'nullable|string|max:255',
-            'is_show' => 'nullable|boolean',
-            'show_parent' => 'nullable|boolean',
-            'is_cache' => 'nullable|boolean',
-            'is_tab' => 'nullable|boolean',
-            'is_affix' => 'nullable|boolean',
-            'iframe_url' => 'nullable|string|max:500',
-            'iframe_loading' => 'nullable|boolean',
-            'sort' => 'nullable|integer',
-            'status' => 'nullable|integer|in:0,1',
-        ]);
-
         try {
             $menu = $this->menuService->create($request->all());
             return $this->success($this->formatMenu($menu), '创建成功');
@@ -106,33 +83,8 @@ class MenuController extends BaseController
      * 更新菜单
      */
     #[Permission(code: 'system:menu:update', name: '更新菜单', menuCode: 'system_menu', type: 1)]
-    public function update(Request $request, int $id): JsonResponse
+    public function update(UpdateMenuRequest $request, int $id): JsonResponse
     {
-        $request->validate([
-            'code' => 'nullable|string|max:50',
-            'name' => 'nullable|string|max:50',
-            'parent_id' => 'nullable|integer',
-            'type' => 'nullable|integer|in:1,2',
-            'route_name' => 'nullable|string|max:100',
-            'path' => 'nullable|string|max:255',
-            'component' => 'nullable|string|max:255',
-            'redirect' => 'nullable|string|max:255',
-            'icon' => 'nullable|string|max:100',
-            'right_icon' => 'nullable|string|max:100',
-            'enter_transition' => 'nullable|string|max:50',
-            'leave_transition' => 'nullable|string|max:50',
-            'active_menu' => 'nullable|string|max:255',
-            'is_show' => 'nullable|boolean',
-            'show_parent' => 'nullable|boolean',
-            'is_cache' => 'nullable|boolean',
-            'is_tab' => 'nullable|boolean',
-            'is_affix' => 'nullable|boolean',
-            'iframe_url' => 'nullable|string|max:500',
-            'iframe_loading' => 'nullable|boolean',
-            'sort' => 'nullable|integer',
-            'status' => 'nullable|integer|in:0,1',
-        ]);
-
         try {
             $menu = $this->menuService->update($id, $request->all());
             return $this->success($this->formatMenu($menu), '更新成功');

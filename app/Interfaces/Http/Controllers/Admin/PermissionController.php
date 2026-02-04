@@ -7,6 +7,8 @@ namespace App\Interfaces\Http\Controllers\Admin;
 use App\Application\System\Services\PermissionService;
 use App\Domain\System\Entities\Permission as PermissionEntity;
 use App\Domain\System\Repositories\MenuRepositoryInterface;
+use App\Interfaces\Http\Requests\Admin\StorePermissionRequest;
+use App\Interfaces\Http\Requests\Admin\UpdatePermissionRequest;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -77,20 +79,8 @@ class PermissionController extends BaseController
      * 创建权限
      */
     #[Permission(code: 'system:permission:create', name: '创建权限', menuCode: 'system_permission', type: 1)]
-    public function store(Request $request): JsonResponse
+    public function store(StorePermissionRequest $request): JsonResponse
     {
-        $request->validate([
-            'name' => 'required|string|max:50',
-            'code' => 'required|string|max:100',
-            'menu_id' => 'nullable|integer',
-            'description' => 'nullable|string|max:200',
-            'type' => 'nullable|integer|in:1,2',
-            'path' => 'nullable|string|max:200',
-            'method' => 'nullable|string|max:10',
-            'sort' => 'nullable|integer',
-            'status' => 'nullable|integer|in:0,1',
-        ]);
-
         try {
             $permission = $this->permissionService->create($request->all());
             return $this->success($this->formatPermission($permission), '创建成功');
@@ -103,20 +93,8 @@ class PermissionController extends BaseController
      * 更新权限
      */
     #[Permission(code: 'system:permission:update', name: '更新权限', menuCode: 'system_permission', type: 1)]
-    public function update(Request $request, int $id): JsonResponse
+    public function update(UpdatePermissionRequest $request, int $id): JsonResponse
     {
-        $request->validate([
-            'name' => 'nullable|string|max:50',
-            'code' => 'nullable|string|max:100',
-            'menu_id' => 'nullable|integer',
-            'description' => 'nullable|string|max:200',
-            'type' => 'nullable|integer|in:1,2',
-            'path' => 'nullable|string|max:200',
-            'method' => 'nullable|string|max:10',
-            'sort' => 'nullable|integer',
-            'status' => 'nullable|integer|in:0,1',
-        ]);
-
         try {
             $permission = $this->permissionService->update($id, $request->all());
             return $this->success($this->formatPermission($permission), '更新成功');

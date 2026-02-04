@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Interfaces\Http\Controllers\Admin;
 
 use App\Application\System\Services\AdminUserService;
+use App\Interfaces\Http\Requests\Admin\StoreAdminUserRequest;
+use App\Interfaces\Http\Requests\Admin\UpdateAdminUserRequest;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,18 +57,8 @@ class AdminUserController extends BaseController
      * 创建用户
      */
     #[Permission(code: 'system:admin_user:create', name: '创建用户', menuCode: 'system_admin_user', type: 1)]
-    public function store(Request $request): JsonResponse
+    public function store(StoreAdminUserRequest $request): JsonResponse
     {
-        $request->validate([
-            'username' => 'required|string|max:50',
-            'password' => 'required|string|min:6',
-            'realname' => 'nullable|string|max:50',
-            'email' => 'nullable|email|max:100',
-            'phone' => 'nullable|string|max:20',
-            'status' => 'nullable|integer|in:0,1',
-            'role_ids' => 'nullable|array',
-        ]);
-
         try {
             $user = $this->adminUserService->create($request->all());
             return $this->success($this->formatUser($user), '创建成功');
@@ -79,17 +71,8 @@ class AdminUserController extends BaseController
      * 更新用户
      */
     #[Permission(code: 'system:admin_user:update', name: '更新用户', menuCode: 'system_admin_user', type: 1)]
-    public function update(Request $request, int $id): JsonResponse
+    public function update(UpdateAdminUserRequest $request, int $id): JsonResponse
     {
-        $request->validate([
-            'realname' => 'nullable|string|max:50',
-            'email' => 'nullable|email|max:100',
-            'phone' => 'nullable|string|max:20',
-            'password' => 'nullable|string|min:6',
-            'status' => 'nullable|integer|in:0,1',
-            'role_ids' => 'nullable|array',
-        ]);
-
         try {
             $user = $this->adminUserService->update($id, $request->all());
             return $this->success($this->formatUser($user), '更新成功');

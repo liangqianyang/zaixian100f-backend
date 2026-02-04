@@ -6,6 +6,8 @@ namespace App\Interfaces\Http\Controllers\Admin;
 
 use App\Application\System\Services\RoleService;
 use App\Domain\System\Entities\Role;
+use App\Interfaces\Http\Requests\Admin\StoreRoleRequest;
+use App\Interfaces\Http\Requests\Admin\UpdateRoleRequest;
 use App\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -69,16 +71,8 @@ class RoleController extends BaseController
      * 创建角色
      */
     #[Permission(code: 'system:role:create', name: '创建角色', menuCode: 'system_role', type: 1)]
-    public function store(Request $request): JsonResponse
+    public function store(StoreRoleRequest $request): JsonResponse
     {
-        $request->validate([
-            'name' => 'required|string|max:50',
-            'description' => 'nullable|string|max:200',
-            'sort' => 'nullable|integer',
-            'status' => 'nullable|integer|in:0,1',
-            'permission_ids' => 'nullable|array',
-        ]);
-
         try {
             $role = $this->roleService->create($request->all());
             return $this->success($this->formatRole($role), '创建成功');
@@ -91,16 +85,8 @@ class RoleController extends BaseController
      * 更新角色
      */
     #[Permission(code: 'system:role:update', name: '更新角色', menuCode: 'system_role', type: 1)]
-    public function update(Request $request, int $id): JsonResponse
+    public function update(UpdateRoleRequest $request, int $id): JsonResponse
     {
-        $request->validate([
-            'name' => 'nullable|string|max:50',
-            'description' => 'nullable|string|max:200',
-            'sort' => 'nullable|integer',
-            'status' => 'nullable|integer|in:0,1',
-            'permission_ids' => 'nullable|array',
-        ]);
-
         try {
             $role = $this->roleService->update($id, $request->all());
             return $this->success($this->formatRole($role), '更新成功');
