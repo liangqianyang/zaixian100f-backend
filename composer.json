@@ -10,6 +10,7 @@
         "casbin/casbin": "^3.0",
         "laravel/framework": "^11.45",
         "laravel/tinker": "^2.9",
+        "nwidart/laravel-modules": "*",
         "tymon/jwt-auth": "^2.2"
     },
     "require-dev": {
@@ -24,13 +25,16 @@
     "autoload": {
         "psr-4": {
             "App\\": "app/",
+            "Modules\\": "Modules/",
+            "Shared\\": "src/Shared/",
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "Tests\\": "tests/"
+            "Tests\\": "tests/",
+            "Modules\\System\\Tests\\": "Modules/System/tests/"
         }
     },
     "scripts": {
@@ -57,6 +61,11 @@
     "extra": {
         "laravel": {
             "dont-discover": []
+        },
+        "merge-plugin": {
+            "include": [
+                "Modules/*/composer.json"
+            ]
         }
     },
     "config": {
@@ -65,7 +74,8 @@
         "sort-packages": true,
         "allow-plugins": {
             "pestphp/pest-plugin": true,
-            "php-http/discovery": true
+            "php-http/discovery": true,
+            "wikimedia/composer-merge-plugin": true
         },
         "audit": {
             "block-insecure": false

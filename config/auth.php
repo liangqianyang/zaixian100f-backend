@@ -67,12 +67,12 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => App\Infrastructure\System\Persistence\Eloquent\Models\AdminUserModel::class,
+            'model' => Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel::class,
         ],
 
         'admin_users' => [
             'driver' => 'eloquent',
-            'model' => App\Infrastructure\System\Persistence\Eloquent\Models\AdminUserModel::class,
+            'model' => Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel::class,
         ],
     ],
 

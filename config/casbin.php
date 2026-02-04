@@ -12,7 +12,7 @@ return [
      * 数据库适配器配置
      */
     'adapter' => [
-        'class' => \App\Infrastructure\System\Authorization\DatabaseAdapter::class,
+        'class' => \Modules\System\Infrastructure\Authorization\DatabaseAdapter::class,
     ],
 
     /*
