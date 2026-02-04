@@ -87,4 +87,28 @@ class StatusTest extends TestCase
         $status2 = Status::disabled();
         $this->assertFalse($status1->equals($status2));
     }
+
+    /**
+     * 测试：__toString 方法返回状态值字符串
+     */
+    public function test_toString_returns_string_value(): void
+    {
+        $enabled = Status::enabled();
+        $disabled = Status::disabled();
+
+        $this->assertEquals('1', (string) $enabled);
+        $this->assertEquals('0', (string) $disabled);
+    }
+
+    /**
+     * 测试：使用常量值直接创建状态
+     */
+    public function test_can_create_status_with_constants(): void
+    {
+        $enabled = new Status(Status::ENABLED);
+        $disabled = new Status(Status::DISABLED);
+
+        $this->assertTrue($enabled->isEnabled());
+        $this->assertTrue($disabled->isDisabled());
+    }
 }

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Modules\System\Interfaces\Controllers;
 
 use Modules\System\Application\Services\AdminUserService;
-use App\Interfaces\Http\Requests\Admin\StoreAdminUserRequest;
-use App\Interfaces\Http\Requests\Admin\UpdateAdminUserRequest;
+use Modules\System\Interfaces\Requests\StoreAdminUserRequest;
+use Modules\System\Interfaces\Requests\UpdateAdminUserRequest;
 use Modules\System\Interfaces\Resources\Admin\AdminUserResource;
-use App\Shared\Attributes\Permission;
+use Modules\System\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

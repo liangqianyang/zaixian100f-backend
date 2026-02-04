@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Modules\System\Interfaces\Controllers;
 
 use Modules\System\Application\Services\RoleService;
-use App\Interfaces\Http\Requests\Admin\StoreRoleRequest;
-use App\Interfaces\Http\Requests\Admin\UpdateRoleRequest;
+use Modules\System\Interfaces\Requests\StoreRoleRequest;
+use Modules\System\Interfaces\Requests\UpdateRoleRequest;
 use Modules\System\Interfaces\Resources\Admin\RoleResource;
-use App\Shared\Attributes\Permission;
+use Modules\System\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

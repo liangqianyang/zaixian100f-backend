@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\System\Interfaces\Controllers;
 
 use Modules\System\Application\Services\AuthService;
-use App\Interfaces\Http\Requests\Admin\LoginRequest;
+use Modules\System\Interfaces\Requests\LoginRequest;
 use Illuminate\Http\JsonResponse;
 
 /**

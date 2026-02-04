@@ -7,10 +7,10 @@ namespace Modules\System\Interfaces\Controllers;
 use Modules\System\Application\Services\PermissionService;
 use Modules\System\Domain\Entities\Permission as PermissionEntity;
 use Modules\System\Domain\Repositories\MenuRepositoryInterface;
-use App\Interfaces\Http\Requests\Admin\StorePermissionRequest;
-use App\Interfaces\Http\Requests\Admin\UpdatePermissionRequest;
+use Modules\System\Interfaces\Requests\StorePermissionRequest;
+use Modules\System\Interfaces\Requests\UpdatePermissionRequest;
 use Modules\System\Interfaces\Resources\Admin\PermissionResource;
-use App\Shared\Attributes\Permission;
+use Modules\System\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

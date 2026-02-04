@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Modules\System\Interfaces\Controllers;
 
 use Modules\System\Application\Services\MenuService;
-use App\Interfaces\Http\Requests\Admin\StoreMenuRequest;
-use App\Interfaces\Http\Requests\Admin\UpdateMenuRequest;
+use Modules\System\Interfaces\Requests\StoreMenuRequest;
+use Modules\System\Interfaces\Requests\UpdateMenuRequest;
 use Modules\System\Interfaces\Resources\Admin\MenuResource;
-use App\Shared\Attributes\Permission;
+use Modules\System\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 

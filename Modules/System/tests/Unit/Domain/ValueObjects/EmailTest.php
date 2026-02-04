@@ -66,4 +66,32 @@ class EmailTest extends TestCase
         $email2 = new Email('test@example.com');
         $this->assertTrue($email1->equals($email2));
     }
+
+    /**
+     * 测试：不同邮箱值对象比较返回 false
+     */
+    public function test_equals_returns_false_for_different_value(): void
+    {
+        $email1 = new Email('test@example.com');
+        $email2 = new Email('other@example.com');
+        $this->assertFalse($email1->equals($email2));
+    }
+
+    /**
+     * 测试：__toString 方法返回邮箱值
+     */
+    public function test_toString_returns_email_value(): void
+    {
+        $email = new Email('test@example.com');
+        $this->assertEquals('test@example.com', (string) $email);
+    }
+
+    /**
+     * 测试：isEmpty 对非空邮箱返回 false
+     */
+    public function test_isEmpty_returns_false_for_non_empty_email(): void
+    {
+        $email = new Email('test@example.com');
+        $this->assertFalse($email->isEmpty());
+    }
 }
