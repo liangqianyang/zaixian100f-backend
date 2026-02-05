@@ -13,6 +13,7 @@ use Modules\System\Interfaces\Resources\Admin\PermissionResource;
 use Modules\System\Shared\Attributes\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 /**
  * 权限管理控制器
@@ -31,6 +32,7 @@ class PermissionController extends BaseController
     #[Permission(code: 'system:permission:list', name: '权限列表', menuCode: 'system_permission')]
     public function index(Request $request): JsonResponse
     {
+        Log::channel('daily')->info('写入 daily channel');
         $filters = $request->only(['name', 'code', 'menu_id', 'status']);
         $page = (int) $request->input('page', 1);
         $perPage = (int) $request->input('per_page', 15);

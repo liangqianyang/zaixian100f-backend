@@ -4,6 +4,7 @@ use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
 use Monolog\Processor\PsrLogMessageProcessor;
+use Shared\Infrastructure\Logger\LokiStackFactory;
 
 return [
 
@@ -66,11 +67,12 @@ return [
         ],
 
         'daily' => [
-            'driver' => 'daily',
-            'path' => storage_path('logs/laravel.log'),
+            'driver' => 'custom',
+            'via' => LokiStackFactory::class,
+            'filename' => 'laravel.log',
             'level' => env('LOG_LEVEL', 'debug'),
             'days' => env('LOG_DAILY_DAYS', 14),
-            'replace_placeholders' => true,
+            // 'with_file' => false, // 可选：覆盖全局 LOKI_WITH_FILE 配置
         ],
 
         'slack' => [
