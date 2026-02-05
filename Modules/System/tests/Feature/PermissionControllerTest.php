@@ -255,4 +255,117 @@ class PermissionControllerTest extends TestCase
 
         $response->assertStatus(401);
     }
+
+    /**
+     * 测试：创建权限 - 重复的 code
+     */
+    public function test_create_permission_fails_with_duplicate_code(): void
+    {
+        PermissionModel::create([
+            'name' => '已存在权限',
+            'code' => 'existing:permission',
+            'status' => 1,
+        ]);
+
+        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+            ->postJson('/api/admin/permissions', [
+                'name' => '新权限',
+                'code' => 'existing:permission',
+                'type' => 1,
+                'status' => 1,
+            ]);
+
+        $response->assertStatus(400);
+    }
+
+    /**
+     * 测试：更新权限 - 不存在的权限
+     */
+    public function test_update_non_existent_permission(): void
+    {
+        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+            ->putJson('/api/admin/permissions/99999', [
+                'name' => '更新权限',
+                'code' => 'updated:permission',
+            ]);
+
+        $response->assertStatus(400);
+    }
+
+    /**
+     * 测试：删除权限 - 不存在的权限
+     */
+    public function test_delete_non_existent_permission(): void
+    {
+        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+            ->deleteJson('/api/admin/permissions/99999');
+
+        $response->assertStatus(400);
+    }
+
+    /**
+     * 测试：权限列表 - 带筛选条件
+     */
+    public function test_list_permissions_with_filters(): void
+    {
+        PermissionModel::create([
+            'name' => '筛选测试权限',
+            'code' => 'filter:test',
+            'status' => 1,
+        ]);
+
+        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+            ->getJson('/api/admin/permissions?name=筛选测试');
+
+        $response->assertStatus(200);
+    }
+
+    /**
+     * 测试：权限列表 - 带分页
+     */
+    public function test_list_permissions_with_pagination(): void
+    {
+        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+            ->getJson('/api/admin/permissions?page=1&per_page=5');
+
+        $response->assertStatus(200)
+            ->assertJsonStructure([
+                'data' => [
+                    'list',
+                    'total',
+                    'page',
+                    'per_page',
+                ],
+            ]);
+
+        $content = $response->json();
+        $this->assertEquals(1, $content['data']['page']);
+        $this->assertEquals(5, $content['data']['per_page']);
+    }
+
+    /**
+     * 测试：权限列表 - 带菜单名称缓存
+     */
+    public function test_list_permissions_with_menu_name_cache(): void
+    {
+        $menu = MenuModel::create([
+            'name' => '缓存测试菜单',
+            'code' => 'cache_test_menu',
+            'type' => 1,
+            'sort' => 1,
+            'status' => 1,
+        ]);
+
+        PermissionModel::create([
+            'name' => '缓存测试权限',
+            'code' => 'cache:test:permission',
+            'menu_id' => $menu->id,
+            'status' => 1,
+        ]);
+
+        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+            ->getJson('/api/admin/permissions');
+
+        $response->assertStatus(200);
+    }
 }

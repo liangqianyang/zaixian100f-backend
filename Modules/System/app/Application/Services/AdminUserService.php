@@ -16,10 +16,7 @@ use Modules\System\Domain\ValueObjects\Status;
  */
 class AdminUserService
 {
-    public function __construct(
-        private AdminUserRepositoryInterface $adminUserRepository
-    ) {
-    }
+    public function __construct(private readonly AdminUserRepositoryInterface $adminUserRepository) {}
 
     /**
      * 创建用户
