@@ -17,9 +17,8 @@ use Illuminate\Http\Request;
  */
 class AdminUserController extends BaseController
 {
-    public function __construct(
-        private AdminUserService $adminUserService
-    ) {
+    public function __construct(private readonly AdminUserService $adminUserService)
+    {
     }
 
     /**
@@ -29,8 +28,8 @@ class AdminUserController extends BaseController
     public function index(Request $request): JsonResponse
     {
         $filters = $request->only(['username', 'realname', 'status']);
-        $page = (int) $request->input('page', 1);
-        $perPage = (int) $request->input('per_page', 15);
+        $page = (int)$request->input('page', 1);
+        $perPage = (int)$request->input('per_page', 15);
 
         $result = $this->adminUserService->paginate($filters, $page, $perPage);
 

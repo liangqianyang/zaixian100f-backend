@@ -14,8 +14,8 @@ use DateTimeImmutable;
 class Menu
 {
     // 菜单类型常量
-    public const int TYPE_MENU = 1;
-    public const int TYPE_IFRAME = 2;
+    public const  int TYPE_MENU = 1;
+    public const  int TYPE_IFRAME = 2;
 
     private ?MenuId $id = null;
     private MenuId $parentId;
@@ -62,29 +62,30 @@ class Menu
     private array $children = [];
 
     public function __construct(
-        string $code,
-        string $name,
+        string  $code,
+        string  $name,
         ?MenuId $parentId = null,
-        int $type = self::TYPE_MENU,
-        string $routeName = '',
-        string $path = '',
-        string $component = '',
-        string $redirect = '',
-        string $icon = '',
-        string $rightIcon = '',
-        string $enterTransition = '',
-        string $leaveTransition = '',
-        string $activeMenu = '',
-        bool $isShow = true,
-        bool $showParent = true,
-        bool $isCache = false,
-        bool $isTab = true,
-        bool $isAffix = false,
-        string $iframeUrl = '',
-        bool $iframeLoading = true,
-        int $sort = 99,
+        int     $type = self::TYPE_MENU,
+        string  $routeName = '',
+        string  $path = '',
+        string  $component = '',
+        string  $redirect = '',
+        string  $icon = '',
+        string  $rightIcon = '',
+        string  $enterTransition = '',
+        string  $leaveTransition = '',
+        string  $activeMenu = '',
+        bool    $isShow = true,
+        bool    $showParent = true,
+        bool    $isCache = false,
+        bool    $isTab = true,
+        bool    $isAffix = false,
+        string  $iframeUrl = '',
+        bool    $iframeLoading = true,
+        int     $sort = 99,
         ?Status $status = null
-    ) {
+    )
+    {
         $this->code = $code;
         $this->name = $name;
         $this->parentId = $parentId ?? new MenuId(0);

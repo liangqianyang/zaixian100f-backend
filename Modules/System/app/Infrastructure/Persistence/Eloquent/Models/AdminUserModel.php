@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\System\Infrastructure\Persistence\Eloquent\Models;
 
+use Carbon\Carbon;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Tymon\JWTAuth\Contracts\JWTSubject;
 
@@ -18,8 +19,8 @@ use Tymon\JWTAuth\Contracts\JWTSubject;
  * @property string $phone
  * @property string $avatar
  * @property int $status
- * @property \Carbon\Carbon $created_at
- * @property \Carbon\Carbon $updated_at
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
  */
 class AdminUserModel extends Authenticatable implements JWTSubject
 {

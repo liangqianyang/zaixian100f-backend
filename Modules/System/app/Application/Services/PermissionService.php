@@ -12,7 +12,7 @@ use Modules\System\Domain\ValueObjects\Status;
 /**
  * 权限应用服务
  */
-class PermissionService
+readonly class PermissionService
 {
     public function __construct(
         private PermissionRepositoryInterface $permissionRepository

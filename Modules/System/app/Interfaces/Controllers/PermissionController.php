@@ -20,10 +20,8 @@ use Illuminate\Support\Facades\Log;
  */
 class PermissionController extends BaseController
 {
-    public function __construct(
-        private PermissionService $permissionService,
-        private MenuRepositoryInterface $menuRepository
-    ) {
+    public function __construct(private readonly PermissionService $permissionService, private readonly MenuRepositoryInterface $menuRepository)
+    {
     }
 
     /**
@@ -34,8 +32,8 @@ class PermissionController extends BaseController
     {
         Log::channel('daily')->info('写入 daily channel');
         $filters = $request->only(['name', 'code', 'menu_id', 'status']);
-        $page = (int) $request->input('page', 1);
-        $perPage = (int) $request->input('per_page', 15);
+        $page = (int)$request->input('page', 1);
+        $perPage = (int)$request->input('per_page', 15);
 
         $result = $this->permissionService->paginate($filters, $page, $perPage);
 

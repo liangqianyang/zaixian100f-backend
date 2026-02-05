@@ -19,12 +19,12 @@ class TokenRefreshMiddleware
     /**
      * Token 刷新阈值（秒）- 最后 1 小时
      */
-    private const REFRESH_THRESHOLD = 3600;
+    private const int REFRESH_THRESHOLD = 3600;
 
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param Closure(Request): (Response) $next
      */
     public function handle(Request $request, Closure $next): Response
     {

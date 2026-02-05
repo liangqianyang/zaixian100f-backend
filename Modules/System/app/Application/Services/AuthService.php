@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\System\Application\Services;
 
 use Modules\System\Domain\Entities\AdminUser;
+use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\Repositories\AdminUserRepositoryInterface;
 use Modules\System\Domain\Services\AuthorizationService;
 use Modules\System\Domain\ValueObjects\Password;
@@ -16,11 +17,11 @@ use Tymon\JWTAuth\Facades\JWTAuth;
 /**
  * 认证应用服务
  */
-class AuthService
+readonly class AuthService
 {
     public function __construct(
         private AdminUserRepositoryInterface $adminUserRepository,
-        private AuthorizationService $authorizationService
+        private AuthorizationService         $authorizationService
     ) {
     }
 
@@ -125,7 +126,7 @@ class AuthService
     /**
      * 格式化菜单树
      *
-     * @param \Modules\System\Domain\Entities\Menu[] $menus
+     * @param Menu[] $menus
      * @return array<array<string, mixed>>
      */
     private function formatMenuTree(array $menus): array

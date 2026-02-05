@@ -7,6 +7,7 @@ namespace Modules\System\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use Symfony\Component\Console\Command\Command as CommandAlias;
 
 /**
  * 创建 DDD 架构模块
@@ -51,7 +52,7 @@ class MakeDddModuleCommand extends Command
 
         if (File::isDirectory($modulePath)) {
             $this->error("模块 {$moduleName} 已存在!");
-            return Command::FAILURE;
+            return CommandAlias::FAILURE;
         }
 
         $this->info("正在创建 DDD 模块: {$moduleName}");

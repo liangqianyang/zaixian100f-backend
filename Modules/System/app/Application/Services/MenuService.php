@@ -12,7 +12,7 @@ use Modules\System\Domain\ValueObjects\Status;
 /**
  * 菜单应用服务
  */
-class MenuService
+readonly class MenuService
 {
     public function __construct(
         private MenuRepositoryInterface $menuRepository

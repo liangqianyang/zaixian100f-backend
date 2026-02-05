@@ -13,6 +13,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use ReflectionClass;
 use ReflectionMethod;
+use Symfony\Component\Console\Command\Command as CommandAlias;
 
 /**
  * 扫描权限注解并同步到数据库
@@ -23,8 +24,8 @@ class ScanPermissionsCommand extends Command
     protected $description = '扫描控制器权限注解并同步到数据库';
 
     public function __construct(
-        private PermissionRepositoryInterface $permissionRepository,
-        private MenuRepositoryInterface $menuRepository
+        private readonly PermissionRepositoryInterface $permissionRepository,
+        private readonly MenuRepositoryInterface $menuRepository
     ) {
         parent::__construct();
     }
@@ -76,7 +77,7 @@ class ScanPermissionsCommand extends Command
 
         $this->info("扫描完成: 新增 {$created} 个, 更新 {$updated} 个");
 
-        return Command::SUCCESS;
+        return CommandAlias::SUCCESS;
     }
 
     /**

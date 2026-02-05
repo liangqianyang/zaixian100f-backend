@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\System\Interfaces\Controllers;
 
-use Shared\Domain\Exceptions\BusinessException;
 use Shared\Domain\Exceptions\ErrorCodeInterface;
+use Shared\Domain\Exceptions\WarningException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
 
@@ -33,7 +33,7 @@ abstract class BaseController extends Controller
     /**
      * 错误响应
      *
-     * @param ErrorCodeInterface|int $code 错误码枚举或整数错误码
+     * @param ErrorCodeInterface|int|string $code 错误码枚举或整数错误码
      * @param string|null $message 错误消息
      * @param mixed $data 附加数据
      * @param int $httpStatus HTTP 状态码
@@ -41,10 +41,11 @@ abstract class BaseController extends Controller
      */
     protected function error(
         ErrorCodeInterface|int|string $code = 100004,
-        ?string $message = null,
-        mixed $data = null,
-        int $httpStatus = 400
-    ): JsonResponse {
+        ?string                       $message = null,
+        mixed                         $data = null,
+        int                           $httpStatus = 400
+    ): JsonResponse
+    {
         // 兼容旧版调用方式: error('消息')
         if (is_string($code)) {
             $message = $code;
@@ -72,14 +73,15 @@ abstract class BaseController extends Controller
      * @param ErrorCodeInterface|int $code 错误码枚举或整数错误码
      * @param string|null $message 错误消息
      * @param mixed $data 附加数据
-     * @throws BusinessException
+     * @throws WarningException
      */
     protected function fail(
         ErrorCodeInterface|int $code,
-        ?string $message = null,
-        mixed $data = null
-    ): never {
-        throw new BusinessException($code, $message, $data);
+        ?string                $message = null,
+        mixed                  $data = null
+    )
+    {
+        throw new WarningException($code, $message, $data);
     }
 
     /**

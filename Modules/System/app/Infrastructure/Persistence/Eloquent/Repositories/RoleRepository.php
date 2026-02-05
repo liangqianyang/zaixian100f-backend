@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\System\Infrastructure\Persistence\Eloquent\Repositories;
 
+use DateMalformedStringException;
 use Modules\System\Domain\Entities\Role;
 use Modules\System\Domain\Repositories\RoleRepositoryInterface;
 use Modules\System\Domain\ValueObjects\RoleId;
@@ -16,12 +17,26 @@ use DateTimeImmutable;
  */
 class RoleRepository implements RoleRepositoryInterface
 {
+    /**
+     * 根据 ID 查找角色
+     *
+     * @param int $id 角色 ID
+     * @return Role|null
+     * @throws DateMalformedStringException
+     */
     public function findById(int $id): ?Role
     {
         $model = RoleModel::find($id);
         return $model ? $this->toEntity($model) : null;
     }
 
+    /**
+     * 根据 ID 数组批量查找角色
+     *
+     * @param array<int> $ids 角色 ID 数组
+     * @return array<Role>
+     * @throws DateMalformedStringException
+     */
     public function findByIds(array $ids): array
     {
         if (empty($ids)) {
@@ -32,6 +47,12 @@ class RoleRepository implements RoleRepositoryInterface
         return $models->map(fn($model) => $this->toEntity($model))->toArray();
     }
 
+    /**
+     * 保存角色（新增或更新）
+     *
+     * @param Role $role 角色实体
+     * @return Role
+     */
     public function save(Role $role): Role
     {
         $data = [
@@ -54,6 +75,12 @@ class RoleRepository implements RoleRepositoryInterface
         return $role;
     }
 
+    /**
+     * 删除角色
+     *
+     * @param int $id 角色 ID
+     * @return bool
+     */
     public function delete(int $id): bool
     {
         $model = RoleModel::find($id);
@@ -65,6 +92,14 @@ class RoleRepository implements RoleRepositoryInterface
         return false;
     }
 
+    /**
+     * 分页查询角色列表
+     *
+     * @param array<string, mixed> $filters 过滤条件
+     * @param int $page 页码
+     * @param int $perPage 每页数量
+     * @return array{data: array<Role>, total: int}
+     */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array
     {
         $query = RoleModel::query();
@@ -89,6 +124,12 @@ class RoleRepository implements RoleRepositoryInterface
         return ['data' => $data, 'total' => $total];
     }
 
+    /**
+     * 获取所有启用的角色
+     *
+     * @return array<Role>
+     * @throws DateMalformedStringException
+     */
     public function findAllEnabled(): array
     {
         $models = RoleModel::where('status', Status::ENABLED)
@@ -98,6 +139,13 @@ class RoleRepository implements RoleRepositoryInterface
         return $models->map(fn($model) => $this->toEntity($model))->toArray();
     }
 
+    /**
+     * 为角色分配权限
+     *
+     * @param int $roleId 角色 ID
+     * @param array<int> $permissionIds 权限 ID 数组
+     * @return void
+     */
     public function assignPermissions(int $roleId, array $permissionIds): void
     {
         $model = RoleModel::find($roleId);
@@ -106,6 +154,12 @@ class RoleRepository implements RoleRepositoryInterface
         }
     }
 
+    /**
+     * 获取角色的权限 ID 列表
+     *
+     * @param int $roleId 角色 ID
+     * @return array<int>
+     */
     public function getPermissionIds(int $roleId): array
     {
         $model = RoleModel::find($roleId);
@@ -115,6 +169,13 @@ class RoleRepository implements RoleRepositoryInterface
         return $model->permissions()->pluck('permissions.id')->toArray();
     }
 
+    /**
+     * 将 Model 转换为 Entity
+     *
+     * @param RoleModel $model
+     * @return Role
+     * @throws DateMalformedStringException
+     */
     private function toEntity(RoleModel $model): Role
     {
         $role = new Role(

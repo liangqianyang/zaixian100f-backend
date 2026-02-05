@@ -15,8 +15,8 @@ use Modules\System\Infrastructure\Authorization\CasbinManager;
 class RoleService
 {
     public function __construct(
-        private RoleRepositoryInterface $roleRepository,
-        private CasbinManager $casbinManager
+        private readonly RoleRepositoryInterface $roleRepository,
+        private readonly CasbinManager $casbinManager
     ) {
     }
 

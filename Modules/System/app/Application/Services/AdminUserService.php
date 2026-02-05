@@ -14,9 +14,9 @@ use Modules\System\Domain\ValueObjects\Status;
 /**
  * 后台用户应用服务
  */
-class AdminUserService
+readonly class AdminUserService
 {
-    public function __construct(private readonly AdminUserRepositoryInterface $adminUserRepository) {}
+    public function __construct(private AdminUserRepositoryInterface $adminUserRepository) {}
 
     /**
      * 创建用户

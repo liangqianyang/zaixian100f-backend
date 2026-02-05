@@ -15,15 +15,14 @@ use Tymon\JWTAuth\Facades\JWTAuth;
  */
 class PermissionMiddleware
 {
-    public function __construct(
-        private AuthorizationService $authorizationService
-    ) {
+    public function __construct(private readonly AuthorizationService $authorizationService)
+    {
     }
 
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param Closure(Request): (Response) $next
      */
     public function handle(Request $request, Closure $next, ?string $permission = null): Response
     {

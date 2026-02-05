@@ -17,9 +17,8 @@ use Illuminate\Http\Request;
  */
 class RoleController extends BaseController
 {
-    public function __construct(
-        private RoleService $roleService
-    ) {
+    public function __construct(private readonly RoleService $roleService)
+    {
     }
 
     /**
@@ -29,8 +28,8 @@ class RoleController extends BaseController
     public function index(Request $request): JsonResponse
     {
         $filters = $request->only(['name', 'status']);
-        $page = (int) $request->input('page', 1);
-        $perPage = (int) $request->input('per_page', 15);
+        $page = (int)$request->input('page', 1);
+        $perPage = (int)$request->input('per_page', 15);
 
         $result = $this->roleService->paginate($filters, $page, $perPage);
 

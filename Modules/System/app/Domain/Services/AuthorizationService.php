@@ -14,14 +14,15 @@ use Modules\System\Domain\Repositories\PermissionRepositoryInterface;
 /**
  * 授权领域服务
  */
-class AuthorizationService
+readonly class AuthorizationService
 {
     public function __construct(
-        private AdminUserRepositoryInterface $adminUserRepository,
-        private RoleRepositoryInterface $roleRepository,
-        private MenuRepositoryInterface $menuRepository,
+        private AdminUserRepositoryInterface  $adminUserRepository,
+        private RoleRepositoryInterface       $roleRepository,
+        private MenuRepositoryInterface       $menuRepository,
         private PermissionRepositoryInterface $permissionRepository
-    ) {
+    )
+    {
     }
 
     /**

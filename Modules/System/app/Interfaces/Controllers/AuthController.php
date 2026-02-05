@@ -13,9 +13,8 @@ use Illuminate\Http\JsonResponse;
  */
 class AuthController extends BaseController
 {
-    public function __construct(
-        private AuthService $authService
-    ) {
+    public function __construct(private readonly AuthService $authService)
+    {
     }
 
     /**

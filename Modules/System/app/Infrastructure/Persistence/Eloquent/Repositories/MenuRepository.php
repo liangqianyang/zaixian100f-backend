@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\System\Infrastructure\Persistence\Eloquent\Repositories;
 
+use DateMalformedStringException;
 use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\Repositories\MenuRepositoryInterface;
 use Modules\System\Domain\ValueObjects\MenuId;
@@ -16,18 +17,39 @@ use DateTimeImmutable;
  */
 class MenuRepository implements MenuRepositoryInterface
 {
+    /**
+     * 根据 ID 查找菜单
+     *
+     * @param int $id 菜单 ID
+     * @return Menu|null
+     * @throws DateMalformedStringException
+     */
     public function findById(int $id): ?Menu
     {
         $model = MenuModel::find($id);
         return $model ? $this->toEntity($model) : null;
     }
 
+    /**
+     * 根据编码查找菜单
+     *
+     * @param string $code 菜单编码
+     * @return Menu|null
+     * @throws DateMalformedStringException
+     */
     public function findByCode(string $code): ?Menu
     {
         $model = MenuModel::where('code', $code)->first();
         return $model ? $this->toEntity($model) : null;
     }
 
+    /**
+     * 根据 ID 数组批量查找菜单
+     *
+     * @param array<int> $ids 菜单 ID 数组
+     * @return array<Menu>
+     * @throws DateMalformedStringException
+     */
     public function findByIds(array $ids): array
     {
         if (empty($ids)) {
@@ -38,6 +60,12 @@ class MenuRepository implements MenuRepositoryInterface
         return $models->map(fn($model) => $this->toEntity($model))->toArray();
     }
 
+    /**
+     * 保存菜单（新增或更新）
+     *
+     * @param Menu $menu 菜单实体
+     * @return Menu
+     */
     public function save(Menu $menu): Menu
     {
         $data = [
@@ -78,11 +106,25 @@ class MenuRepository implements MenuRepositoryInterface
         return $menu;
     }
 
+    /**
+     * 删除菜单
+     *
+     * @param int $id 菜单 ID
+     * @return bool
+     */
     public function delete(int $id): bool
     {
         return MenuModel::destroy($id) > 0;
     }
 
+    /**
+     * 分页查询菜单列表
+     *
+     * @param array<string, mixed> $filters 过滤条件
+     * @param int $page 页码
+     * @param int $perPage 每页数量
+     * @return array{data: array<Menu>, total: int}
+     */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array
     {
         $query = MenuModel::query();
@@ -111,6 +153,12 @@ class MenuRepository implements MenuRepositoryInterface
         return ['data' => $data, 'total' => $total];
     }
 
+    /**
+     * 获取所有启用的菜单
+     *
+     * @return array<Menu>
+     * @throws DateMalformedStringException
+     */
     public function findAllEnabled(): array
     {
         $models = MenuModel::where('status', Status::ENABLED)
@@ -120,6 +168,12 @@ class MenuRepository implements MenuRepositoryInterface
         return $models->map(fn($model) => $this->toEntity($model))->toArray();
     }
 
+    /**
+     * 获取菜单树形结构
+     *
+     * @return array<Menu>
+     * @throws DateMalformedStringException
+     */
     public function getTree(): array
     {
         $models = MenuModel::where('status', Status::ENABLED)
@@ -146,6 +200,13 @@ class MenuRepository implements MenuRepositoryInterface
         return $tree;
     }
 
+    /**
+     * 检查菜单编码是否存在
+     *
+     * @param string $code 菜单编码
+     * @param int|null $excludeId 排除的菜单 ID（用于更新时检查）
+     * @return bool
+     */
     public function existsByCode(string $code, ?int $excludeId = null): bool
     {
         $query = MenuModel::where('code', $code);
@@ -155,11 +216,24 @@ class MenuRepository implements MenuRepositoryInterface
         return $query->exists();
     }
 
+    /**
+     * 检查菜单是否有子菜单
+     *
+     * @param int $id 菜单 ID
+     * @return bool
+     */
     public function hasChildren(int $id): bool
     {
         return MenuModel::where('parent_id', $id)->exists();
     }
 
+    /**
+     * 将 Model 转换为 Entity
+     *
+     * @param MenuModel $model
+     * @return Menu
+     * @throws DateMalformedStringException
+     */
     private function toEntity(MenuModel $model): Menu
     {
         $menu = new Menu(

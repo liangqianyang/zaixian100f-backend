@@ -17,9 +17,8 @@ use Illuminate\Http\Request;
  */
 class MenuController extends BaseController
 {
-    public function __construct(
-        private MenuService $menuService
-    ) {
+    public function __construct(private readonly MenuService $menuService)
+    {
     }
 
     /**
@@ -29,8 +28,8 @@ class MenuController extends BaseController
     public function index(Request $request): JsonResponse
     {
         $filters = $request->only(['name', 'code', 'status']);
-        $page = (int) $request->input('page', 1);
-        $perPage = (int) $request->input('per_page', 15);
+        $page = (int)$request->input('page', 1);
+        $perPage = (int)$request->input('per_page', 15);
 
         $result = $this->menuService->paginate($filters, $page, $perPage);
 

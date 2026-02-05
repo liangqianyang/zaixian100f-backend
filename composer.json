@@ -6,7 +6,7 @@
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
-        "php": "^8.2",
+        "php": "^8.3",
         "casbin/casbin": "^3.0",
         "laravel/framework": "^11.45",
         "laravel/tinker": "^2.9",
