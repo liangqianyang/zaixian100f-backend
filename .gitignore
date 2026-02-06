@@ -1,5 +1,6 @@
 /.phpunit.cache
 /.qoder
+/.agents
 /node_modules
 /public/build
 /public/hot
