@@ -70,6 +70,8 @@ class SystemServiceProvider extends ServiceProvider
         $this->commands([
             \Modules\System\Console\Commands\ScanPermissionsCommand::class,
             \Modules\System\Console\Commands\MakeDddModuleCommand::class,
+            \Modules\System\Console\Commands\MakeEntityCommand::class,
+            \Modules\System\Console\Commands\MakeValueObjectCommand::class,
         ]);
     }
 
