@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Modules\System\Http\Controllers\SystemController;
 
 /*
 |--------------------------------------------------------------------------
@@ -13,7 +12,3 @@ use Modules\System\Http\Controllers\SystemController;
 | contains the "web" middleware group. Now create something great!
 |
 */
-
-Route::group([], function () {
-    Route::resource('system', SystemController::class)->names('system');
-});
