@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Feature;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
+use Tests\TestCase;
 
 class AuthControllerTest extends TestCase
 {
@@ -18,7 +18,7 @@ class AuthControllerTest extends TestCase
     public function test_login_successfully(): void
     {
         // 创建测试用户
-        AdminUserModel::create([
+        $user = AdminUserModel::create([
             'username' => 'testuser',
             'password' => bcrypt('password123'),
             'realname' => '测试用户',
@@ -43,6 +43,16 @@ class AuthControllerTest extends TestCase
                 'code' => 0,
                 'message' => '登录成功',
             ]);
+
+        $this->assertDatabaseHas('behavior_logs', [
+            'action_name' => 'backend_login',
+            'action_label' => '登录后台',
+            'user_id' => $user->id,
+            'user_name' => '测试用户',
+            'path' => '/api/admin/login',
+            'method' => 'POST',
+            'status_code' => 200,
+        ]);
     }
 
     /**
@@ -143,7 +153,7 @@ class AuthControllerTest extends TestCase
         $token = $loginResponse->json('data.token');
 
         // 使用 token 访问 me 接口
-        $response = $this->withHeader('Authorization', 'Bearer ' . $token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/admin/me');
 
         $response->assertStatus(200)
@@ -177,7 +187,7 @@ class AuthControllerTest extends TestCase
         $token = $loginResponse->json('data.token');
 
         // 退出登录
-        $response = $this->withHeader('Authorization', 'Bearer ' . $token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/admin/logout');
 
         $response->assertStatus(200)

@@ -4,26 +4,32 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Application\Services;
 
+use Modules\System\Application\Commands\CreateRoleCommand;
+use Modules\System\Application\Commands\UpdateRoleCommand;
+use Modules\System\Application\Ports\Outbound\PolicySynchronizerInterface;
 use Modules\System\Application\Services\RoleService;
 use Modules\System\Domain\Entities\Role;
 use Modules\System\Domain\Repositories\RoleRepositoryInterface;
 use Modules\System\Domain\ValueObjects\RoleId;
 use Modules\System\Domain\ValueObjects\Status;
-use Modules\System\Infrastructure\Authorization\CasbinManager;
-use PHPUnit\Framework\TestCase;
+use Modules\System\Tests\Support\FakeTransactionManager;
 use PHPUnit\Framework\MockObject\MockObject;
+use PHPUnit\Framework\TestCase;
+use Shared\Domain\Exceptions\WarningException;
 
 class RoleServiceTest extends TestCase
 {
     private RoleRepositoryInterface&MockObject $repository;
-    private CasbinManager&MockObject $casbinManager;
+
+    private PolicySynchronizerInterface&MockObject $policySynchronizer;
+
     private RoleService $service;
 
     protected function setUp(): void
     {
         $this->repository = $this->createMock(RoleRepositoryInterface::class);
-        $this->casbinManager = $this->createMock(CasbinManager::class);
-        $this->service = new RoleService($this->repository, $this->casbinManager);
+        $this->policySynchronizer = $this->createMock(PolicySynchronizerInterface::class);
+        $this->service = new RoleService($this->repository, $this->policySynchronizer, new FakeTransactionManager);
     }
 
     /**
@@ -44,7 +50,7 @@ class RoleServiceTest extends TestCase
             ->method('save')
             ->willReturn($savedRole);
 
-        $result = $this->service->create($data);
+        $result = $this->service->create(CreateRoleCommand::fromArray($data));
 
         $this->assertEquals('管理员', $result->getName());
         $this->assertEquals('系统管理员角色', $result->getDescription());
@@ -68,12 +74,11 @@ class RoleServiceTest extends TestCase
             ->method('assignPermissions')
             ->with(1, [1, 2, 3]);
 
-        // 期望清除旧策略并添加新策略
-        $this->casbinManager->method('getPermissionsForRole')->willReturn([]);
-        $this->casbinManager->expects($this->exactly(3))
-            ->method('addPermissionForRole');
+        $this->policySynchronizer->expects($this->once())
+            ->method('syncRolePermissions')
+            ->with(1, [1, 2, 3]);
 
-        $this->service->create($data);
+        $this->service->create(CreateRoleCommand::fromArray($data));
     }
 
     /**
@@ -91,11 +96,11 @@ class RoleServiceTest extends TestCase
 
         $this->repository->method('save')->willReturn($existingRole);
 
-        $result = $this->service->update(1, [
+        $result = $this->service->update(1, UpdateRoleCommand::fromArray([
             'name' => '新角色名',
             'description' => '新描述',
             'sort' => 10,
-        ]);
+        ]));
 
         $this->assertEquals('新角色名', $result->getName());
         $this->assertEquals('新描述', $result->getDescription());
@@ -112,10 +117,10 @@ class RoleServiceTest extends TestCase
             ->with(999)
             ->willReturn(null);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(WarningException::class);
         $this->expectExceptionMessage('角色不存在');
 
-        $this->service->update(999, ['name' => '新名称']);
+        $this->service->update(999, UpdateRoleCommand::fromArray(['name' => '新名称']));
     }
 
     /**
@@ -129,7 +134,7 @@ class RoleServiceTest extends TestCase
         $this->repository->method('findById')->willReturn($existingRole);
         $this->repository->method('save')->willReturn($existingRole);
 
-        $result = $this->service->update(1, ['status' => Status::DISABLED]);
+        $result = $this->service->update(1, UpdateRoleCommand::fromArray(['status' => Status::DISABLED]));
 
         $this->assertFalse($result->isEnabled());
     }
@@ -139,7 +144,9 @@ class RoleServiceTest extends TestCase
      */
     public function test_delete_role(): void
     {
-        $this->casbinManager->method('getPermissionsForRole')->willReturn([]);
+        $this->policySynchronizer->expects($this->once())
+            ->method('clearRolePermissions')
+            ->with(1);
 
         $this->repository->expects($this->once())
             ->method('delete')
@@ -156,16 +163,9 @@ class RoleServiceTest extends TestCase
      */
     public function test_delete_role_clears_casbin_policies(): void
     {
-        $this->casbinManager->expects($this->once())
-            ->method('getPermissionsForRole')
-            ->with('role_1')
-            ->willReturn([
-                ['role_1', 'permission_1'],
-                ['role_1', 'permission_2'],
-            ]);
-
-        $this->casbinManager->expects($this->exactly(2))
-            ->method('removePermissionForRole');
+        $this->policySynchronizer->expects($this->once())
+            ->method('clearRolePermissions')
+            ->with(1);
 
         $this->repository->method('delete')->willReturn(true);
 

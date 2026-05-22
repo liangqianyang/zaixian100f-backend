@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Infrastructure\Persistence\Eloquent\Repositories;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\PermissionRepository;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
+use Illuminate\Support\Facades\Cache;
 use Modules\System\Domain\Entities\Permission;
 use Modules\System\Domain\ValueObjects\MenuId;
+use Modules\System\Domain\ValueObjects\PermissionId;
 use Modules\System\Domain\ValueObjects\Status;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\PermissionRepository;
+use Shared\Domain\Exceptions\WarningException;
+use Tests\TestCase;
 
 class PermissionRepositoryTest extends TestCase
 {
@@ -22,7 +25,8 @@ class PermissionRepositoryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repository = new PermissionRepository();
+        Cache::flush();
+        $this->repository = new PermissionRepository;
     }
 
     /**
@@ -175,6 +179,17 @@ class PermissionRepositoryTest extends TestCase
         ]);
     }
 
+    public function test_save_existing_permission_throws_when_model_missing(): void
+    {
+        $permission = new Permission('已丢失权限', 'missing:permission');
+        $permission->setId(new PermissionId(99999));
+
+        $this->expectException(WarningException::class);
+        $this->expectExceptionMessage('权限不存在，保存失败');
+
+        $this->repository->save($permission);
+    }
+
     /**
      * 测试：删除权限
      */
@@ -281,6 +296,110 @@ class PermissionRepositoryTest extends TestCase
 
         $this->assertInstanceOf(Permission::class, $result);
         $this->assertEquals('api:permission', $result->getCode());
+    }
+
+    /**
+     * 测试：根据路径和方法查找权限会使用缓存
+     */
+    public function test_find_by_path_and_method_uses_cache(): void
+    {
+        $model = PermissionModel::create([
+            'name' => '缓存权限',
+            'code' => 'api:cache',
+            'path' => '/api/cache/{id}',
+            'method' => 'GET',
+            'status' => 1,
+        ]);
+
+        $first = $this->repository->findByPathAndMethod('/api/cache/1', 'GET');
+        $model->update(['code' => 'api:cache:updated']);
+        $second = $this->repository->findByPathAndMethod('/api/cache/1', 'GET');
+
+        $this->assertInstanceOf(Permission::class, $first);
+        $this->assertInstanceOf(Permission::class, $second);
+        $this->assertSame('api:cache', $second->getCode());
+    }
+
+    /**
+     * 测试：保存权限会让路径权限缓存失效
+     */
+    public function test_save_invalidates_path_permission_cache(): void
+    {
+        $model = PermissionModel::create([
+            'name' => '缓存权限',
+            'code' => 'api:cache',
+            'path' => '/api/cache/{id}',
+            'method' => 'GET',
+            'status' => 1,
+        ]);
+
+        $this->repository->findByPathAndMethod('/api/cache/1', 'GET');
+
+        $permission = $this->repository->findById($model->id);
+        $permission->setCode('api:cache:updated');
+        $this->repository->save($permission);
+
+        $fresh = $this->repository->findByPathAndMethod('/api/cache/1', 'GET');
+
+        $this->assertInstanceOf(Permission::class, $fresh);
+        $this->assertSame('api:cache:updated', $fresh->getCode());
+    }
+
+    /**
+     * 测试：根据动态路径和多个方法查找权限
+     */
+    public function test_find_by_path_and_method_supports_route_parameters_and_method_lists(): void
+    {
+        PermissionModel::create([
+            'name' => 'API详情权限',
+            'code' => 'api:show',
+            'path' => '/api/users/{id}',
+            'method' => 'GET|HEAD',
+            'status' => 1,
+        ]);
+
+        $result = $this->repository->findByPathAndMethod('/api/users/1', 'GET');
+
+        $this->assertInstanceOf(Permission::class, $result);
+        $this->assertEquals('api:show', $result->getCode());
+    }
+
+    /**
+     * 测试：HEAD 请求按 GET 权限匹配
+     */
+    public function test_find_by_path_and_method_maps_head_to_get(): void
+    {
+        PermissionModel::create([
+            'name' => 'API详情权限',
+            'code' => 'api:show',
+            'path' => '/api/users/{id}',
+            'method' => 'GET',
+            'status' => 1,
+        ]);
+
+        $result = $this->repository->findByPathAndMethod('/api/users/1', 'HEAD');
+
+        $this->assertInstanceOf(Permission::class, $result);
+        $this->assertEquals('api:show', $result->getCode());
+    }
+
+    /**
+     * 测试：PATCH 请求按 PUT 权限匹配
+     */
+    public function test_find_by_path_and_method_maps_patch_to_put(): void
+    {
+        PermissionModel::create([
+            'name' => 'API更新权限',
+            'code' => 'api:update',
+            'path' => '/api/users/{id}',
+            'method' => 'PUT',
+            'status' => 1,
+        ]);
+
+        $result = $this->repository->findByPathAndMethod('/api/users/1', 'PATCH');
+
+        $this->assertInstanceOf(Permission::class, $result);
+        $this->assertEquals('api:update', $result->getCode());
     }
 
     /**

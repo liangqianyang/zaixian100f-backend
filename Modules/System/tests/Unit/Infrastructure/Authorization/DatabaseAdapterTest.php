@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Infrastructure\Authorization;
 
-use Tests\TestCase;
+use Casbin\Model\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\System\Infrastructure\Authorization\DatabaseAdapter;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\CasbinRuleModel;
-use Casbin\Model\Model;
+use Tests\TestCase;
 
 class DatabaseAdapterTest extends TestCase
 {
@@ -19,7 +19,7 @@ class DatabaseAdapterTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->adapter = new DatabaseAdapter();
+        $this->adapter = new DatabaseAdapter;
     }
 
     /**
@@ -40,7 +40,7 @@ class DatabaseAdapterTest extends TestCase
             'v1' => 'role_admin',
         ]);
 
-        $model = new Model();
+        $model = new Model;
         $model->loadModelFromText('[request_definition]
 r = sub, obj, act
 
@@ -100,6 +100,26 @@ m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act || g(r.sub, p.sub) && r.
     }
 
     /**
+     * 测试：移除旧格式中动作字段为空的策略
+     */
+    public function test_remove_policy_supports_empty_action_as_wildcard(): void
+    {
+        CasbinRuleModel::create([
+            'ptype' => 'p',
+            'v0' => 'role_remove',
+            'v1' => 'permission_remove',
+            'v2' => '',
+        ]);
+
+        $this->adapter->removePolicy('p', 'p', ['role_remove', 'permission_remove', '*']);
+
+        $this->assertDatabaseMissing('casbin_rules', [
+            'v0' => 'role_remove',
+            'v1' => 'permission_remove',
+        ]);
+    }
+
+    /**
      * 测试：移除过滤的策略
      */
     public function test_remove_filtered_policy(): void
@@ -136,7 +156,7 @@ m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act || g(r.sub, p.sub) && r.
         ]);
 
         // 调用 savePolicy 会先清空表
-        $model = new Model();
+        $model = new Model;
         $model->loadModelFromText('[request_definition]
 r = sub, obj, act
 

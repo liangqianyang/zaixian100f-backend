@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Interfaces\Middleware;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
-use Modules\System\Interfaces\Middleware\PermissionMiddleware;
+use Modules\System\Application\Ports\Outbound\TokenServiceInterface;
+use Modules\System\Application\Services\AuthorizationService;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\CasbinRuleModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
-use Modules\System\Domain\Services\AuthorizationService;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
+use Modules\System\Interfaces\Middleware\PermissionMiddleware;
+use Shared\Domain\Exceptions\ErrorCode\AuthErrorCode;
+use Tests\TestCase;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
 class PermissionMiddlewareTest extends TestCase
@@ -24,7 +27,8 @@ class PermissionMiddlewareTest extends TestCase
     {
         parent::setUp();
         $authService = $this->app->make(AuthorizationService::class);
-        $this->middleware = new PermissionMiddleware($authService);
+        $tokenService = $this->app->make(TokenServiceInterface::class);
+        $this->middleware = new PermissionMiddleware($authService, $tokenService);
     }
 
     /**
@@ -33,8 +37,9 @@ class PermissionMiddlewareTest extends TestCase
     private function createRequestWithToken(string $uri, string $method, string $token): Request
     {
         $request = Request::create($uri, $method);
-        $request->headers->set('Authorization', 'Bearer ' . $token);
+        $request->headers->set('Authorization', 'Bearer '.$token);
         $this->app->instance('request', $request);
+
         return $request;
     }
 
@@ -71,6 +76,18 @@ class PermissionMiddlewareTest extends TestCase
         $user->roles()->attach($role->id);
         $role->permissions()->attach($permission->id);
 
+        CasbinRuleModel::create([
+            'ptype' => 'p',
+            'v0' => 'role_'.$role->id,
+            'v1' => 'permission_'.$permission->id,
+            'v2' => '*',
+        ]);
+        CasbinRuleModel::create([
+            'ptype' => 'g',
+            'v0' => 'user_'.$user->id,
+            'v1' => 'role_'.$role->id,
+        ]);
+
         $token = JWTAuth::fromUser($user);
         $request = $this->createRequestWithToken('/api/admin/users', 'GET', $token);
 
@@ -104,7 +121,8 @@ class PermissionMiddlewareTest extends TestCase
 
         $this->assertEquals(403, $response->getStatusCode());
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals('没有操作权限', $content['message']);
+        $this->assertEquals(AuthErrorCode::PERMISSION_DENIED->getCode(), $content['code']);
+        $this->assertEquals(AuthErrorCode::PERMISSION_DENIED->getMessage(), $content['message']);
     }
 
     /**
@@ -120,7 +138,8 @@ class PermissionMiddlewareTest extends TestCase
 
         $this->assertEquals(401, $response->getStatusCode());
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals('认证失败', $content['message']);
+        $this->assertEquals(AuthErrorCode::TOKEN_INVALID->getCode(), $content['code']);
+        $this->assertEquals(AuthErrorCode::TOKEN_INVALID->getMessage(), $content['message']);
     }
 
     /**
@@ -163,13 +182,14 @@ class PermissionMiddlewareTest extends TestCase
 
         $this->assertEquals(401, $response->getStatusCode());
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals('用户不存在', $content['message']);
+        $this->assertEquals(AuthErrorCode::ACCOUNT_NOT_FOUND->getCode(), $content['code']);
+        $this->assertEquals(AuthErrorCode::ACCOUNT_NOT_FOUND->getMessage(), $content['message']);
     }
 
     /**
-     * 测试：路径权限检查 - 未配置的路径默认放行
+     * 测试：路径权限检查 - 未配置的路径默认拒绝
      */
-    public function test_path_permission_passes_for_unconfigured_path(): void
+    public function test_path_permission_rejects_unconfigured_path(): void
     {
         $user = AdminUserModel::create([
             'username' => 'pathuser',
@@ -180,7 +200,7 @@ class PermissionMiddlewareTest extends TestCase
             'status' => 1,
         ]);
 
-        // 不创建任何权限配置，未配置的路径默认放行
+        // 不创建任何权限配置，未配置的路径默认拒绝
         $token = JWTAuth::fromUser($user);
         $request = $this->createRequestWithToken('/api/admin/unconfigured', 'GET', $token);
 
@@ -188,6 +208,6 @@ class PermissionMiddlewareTest extends TestCase
             return response()->json(['success' => true]);
         });
 
-        $this->assertEquals(200, $response->getStatusCode());
+        $this->assertEquals(403, $response->getStatusCode());
     }
 }

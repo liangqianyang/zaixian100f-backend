@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Shared\Domain\Exceptions;
 
 use Exception;
+use Shared\Domain\Exceptions\ErrorCode\AuthErrorCode;
+use Shared\Domain\Exceptions\ErrorCode\ErrorCodeRegistry;
+use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
 use Throwable;
 
 /**
  * 业务异常抽象基类
  *
- * 统一的业务异常类，支持传入错误码枚举或自定义错误码。
+ * 统一的业务异常类，只允许传入已注册的错误码枚举。
  * 子类通过实现 getLogLevel() 方法来区分日志级别。
  *
  * @see WarningException 警告级异常（参数校验、业务规则等可预期错误）
@@ -36,29 +39,26 @@ abstract class BusinessException extends Exception
     /**
      * 构造函数
      *
-     * @param ErrorCodeInterface|int $code 错误码枚举或整数错误码
-     * @param string|null $message 自定义错误消息（为空则使用枚举默认消息）
-     * @param mixed $data 附加数据
-     * @param int $httpStatusCode HTTP 状态码
-     * @param Throwable|null $previous 上一个异常
+     * @param  ErrorCodeInterface  $code  错误码枚举
+     * @param  string|null  $message  自定义错误消息（为空则使用枚举默认消息）
+     * @param  mixed  $data  附加数据
+     * @param  int  $httpStatusCode  HTTP 状态码
+     * @param  Throwable|null  $previous  上一个异常
      */
     public function __construct(
-        ErrorCodeInterface|int $code,
+        ErrorCodeInterface $code,
         ?string $message = null,
         mixed $data = null,
         int $httpStatusCode = 400,
         ?Throwable $previous = null
     ) {
-        if ($code instanceof ErrorCodeInterface) {
-            $this->businessCode = $code->getCode();
-            $message = $message ?? $code->getMessage();
-        } else {
-            $this->businessCode = $code;
-            $message = $message ?? '操作失败';
-        }
+        ErrorCodeRegistry::assertRegistered($code);
+
+        $this->businessCode = $code->getCode();
+        $message = $message ?? $code->getMessage();
 
         $this->data = $data;
-        $this->httpStatusCode = $this->determineHttpStatusCode($httpStatusCode);
+        $this->httpStatusCode = ErrorCodeRegistry::httpStatusFor($code, $httpStatusCode);
 
         parent::__construct($message, $this->businessCode, $previous);
     }
@@ -107,34 +107,11 @@ abstract class BusinessException extends Exception
     }
 
     /**
-     * 根据业务错误码确定 HTTP 状态码
-     */
-    protected function determineHttpStatusCode(int $default): int
-    {
-        // 认证相关错误 (11xxxx) 返回 401
-        if ($this->businessCode >= 110000 && $this->businessCode < 110200) {
-            return 401;
-        }
-
-        // 权限相关错误 (1102xx) 返回 403
-        if ($this->businessCode >= 110200 && $this->businessCode < 110300) {
-            return 403;
-        }
-
-        // 数据不存在 返回 404
-        if ($this->businessCode === 100002) {
-            return 404;
-        }
-
-        return $default;
-    }
-
-    /**
      * 快捷方法: 参数校验失败 (Warning级别)
      */
     public static function paramInvalid(?string $message = null, mixed $data = null): WarningException
     {
-        return new WarningException(100001, $message ?? '参数校验失败', $data);
+        return new WarningException(SystemErrorCode::PARAM_INVALID, $message, $data);
     }
 
     /**
@@ -142,7 +119,7 @@ abstract class BusinessException extends Exception
      */
     public static function notFound(?string $message = null): WarningException
     {
-        return new WarningException(100002, $message ?? '数据不存在', null, 404);
+        return new WarningException(SystemErrorCode::DATA_NOT_FOUND, $message, null, 404);
     }
 
     /**
@@ -150,7 +127,7 @@ abstract class BusinessException extends Exception
      */
     public static function alreadyExists(?string $message = null): WarningException
     {
-        return new WarningException(100003, $message ?? '数据已存在');
+        return new WarningException(SystemErrorCode::DATA_ALREADY_EXISTS, $message);
     }
 
     /**
@@ -158,7 +135,7 @@ abstract class BusinessException extends Exception
      */
     public static function operationFailed(?string $message = null): ErrorException
     {
-        return new ErrorException(100004, $message ?? '操作失败');
+        return new ErrorException(SystemErrorCode::OPERATION_FAILED, $message);
     }
 
     /**
@@ -166,7 +143,7 @@ abstract class BusinessException extends Exception
      */
     public static function forbidden(?string $message = null): WarningException
     {
-        return new WarningException(110201, $message ?? '没有操作权限', null, 403);
+        return new WarningException(AuthErrorCode::PERMISSION_DENIED, $message, null, 403);
     }
 
     /**
@@ -174,7 +151,7 @@ abstract class BusinessException extends Exception
      */
     public static function unauthorized(?string $message = null): WarningException
     {
-        return new WarningException(110101, $message ?? 'Token无效', null, 401);
+        return new WarningException(AuthErrorCode::TOKEN_INVALID, $message, null, 401);
     }
 
     /**
@@ -182,7 +159,7 @@ abstract class BusinessException extends Exception
      */
     public static function dbError(?string $message = null): ErrorException
     {
-        return new ErrorException(100101, $message ?? '数据库操作错误', null, 500);
+        return new ErrorException(SystemErrorCode::DB_QUERY_ERROR, $message, null, 500);
     }
 
     /**
@@ -190,6 +167,6 @@ abstract class BusinessException extends Exception
      */
     public static function serviceBusy(?string $message = null): ErrorException
     {
-        return new ErrorException(100005, $message ?? '服务繁忙，请稍后重试', null, 503);
+        return new ErrorException(SystemErrorCode::SERVICE_BUSY, $message, null, 503);
     }
 }

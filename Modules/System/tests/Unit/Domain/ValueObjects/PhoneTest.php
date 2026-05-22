@@ -78,7 +78,7 @@ class PhoneTest extends TestCase
     /**
      * 测试：isEmpty 方法对非空手机号返回 false
      */
-    public function test_isEmpty_returns_false_for_non_empty_phone(): void
+    public function test_is_empty_returns_false_for_non_empty_phone(): void
     {
         $phone = new Phone('13800138000');
 
@@ -93,7 +93,7 @@ class PhoneTest extends TestCase
         $validPrefixes = ['13', '14', '15', '16', '17', '18', '19'];
 
         foreach ($validPrefixes as $prefix) {
-            $phone = new Phone($prefix . '800138000');
+            $phone = new Phone($prefix.'800138000');
             $this->assertFalse($phone->isEmpty());
         }
     }

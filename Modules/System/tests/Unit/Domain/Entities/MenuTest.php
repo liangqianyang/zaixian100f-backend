@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Domain\Entities;
 
+use DateTimeImmutable;
 use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\ValueObjects\MenuId;
-use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
 class MenuTest extends TestCase
@@ -46,6 +46,23 @@ class MenuTest extends TestCase
 
         $menu->setId(new MenuId(1));
         $this->assertEquals(1, $menu->getId()->getValue());
+    }
+
+    public function test_code_and_name_cannot_be_blank(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new Menu(' ', '系统管理');
+    }
+
+    public function test_menu_id_can_only_be_set_once(): void
+    {
+        $menu = new Menu('system', '系统管理');
+        $menu->setId(new MenuId(1));
+
+        $this->expectException(\LogicException::class);
+
+        $menu->setId(new MenuId(2));
     }
 
     /**
@@ -171,7 +188,7 @@ class MenuTest extends TestCase
     public function test_can_set_timestamps(): void
     {
         $menu = new Menu('system', '系统管理');
-        $now = new DateTimeImmutable();
+        $now = new DateTimeImmutable;
 
         $menu->setCreatedAt($now);
         $menu->setUpdatedAt($now);

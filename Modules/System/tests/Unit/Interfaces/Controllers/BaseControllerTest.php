@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Interfaces\Controllers;
 
-use Tests\TestCase;
-use Shared\Domain\Exceptions\BusinessException;
-use Shared\Domain\Exceptions\ErrorCodeInterface;
-use Modules\System\Interfaces\Controllers\BaseController;
 use Illuminate\Http\JsonResponse;
+use InvalidArgumentException;
+use Modules\System\Interfaces\Controllers\BaseController;
+use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
+use Shared\Domain\Exceptions\ErrorCodeInterface;
+use Shared\Domain\Exceptions\WarningException;
+use Tests\TestCase;
 
 /**
  * 测试用具体控制器
@@ -21,7 +23,7 @@ class TestController extends BaseController
     }
 
     public function testError(
-        ErrorCodeInterface|int|string $code = 100004,
+        ErrorCodeInterface $code = SystemErrorCode::OPERATION_FAILED,
         ?string $message = null,
         mixed $data = null,
         int $httpStatus = 400
@@ -29,7 +31,12 @@ class TestController extends BaseController
         return $this->error($code, $message, $data, $httpStatus);
     }
 
-    public function testFail(ErrorCodeInterface|int $code, ?string $message = null, mixed $data = null): never
+    public function testInvalidArgumentError(InvalidArgumentException $exception): JsonResponse
+    {
+        return $this->invalidArgumentError($exception);
+    }
+
+    public function testFail(ErrorCodeInterface $code, ?string $message = null, mixed $data = null): never
     {
         $this->fail($code, $message, $data);
     }
@@ -40,26 +47,6 @@ class TestController extends BaseController
     }
 }
 
-/**
- * 测试用错误码枚举
- */
-enum TestErrorCode: int implements ErrorCodeInterface
-{
-    case TEST_ERROR = 100001;
-
-    public function getCode(): int
-    {
-        return $this->value;
-    }
-
-    public function getMessage(): string
-    {
-        return match ($this) {
-            self::TEST_ERROR => '测试错误',
-        };
-    }
-}
-
 class BaseControllerTest extends TestCase
 {
     private TestController $controller;
@@ -67,7 +54,7 @@ class BaseControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->controller = new TestController();
+        $this->controller = new TestController;
     }
 
     /**
@@ -99,42 +86,29 @@ class BaseControllerTest extends TestCase
     }
 
     /**
-     * 测试：错误响应 - 使用字符串（兼容旧版）
+     * 测试：错误响应 - 使用全局错误码枚举
      */
-    public function test_error_with_string_message(): void
+    public function test_error_with_global_error_code(): void
     {
-        $response = $this->controller->testError('自定义错误消息');
-
-        $this->assertEquals(400, $response->getStatusCode());
-        $content = json_decode($response->getContent(), true);
-        $this->assertEquals(100004, $content['code']);
-        $this->assertEquals('自定义错误消息', $content['message']);
-    }
-
-    /**
-     * 测试：错误响应 - 使用整数错误码
-     */
-    public function test_error_with_int_code(): void
-    {
-        $response = $this->controller->testError(100001, '操作失败', null, 500);
+        $response = $this->controller->testError(SystemErrorCode::PARAM_INVALID, '操作失败', null, 500);
 
         $this->assertEquals(500, $response->getStatusCode());
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals(100001, $content['code']);
+        $this->assertEquals(SystemErrorCode::PARAM_INVALID->getCode(), $content['code']);
         $this->assertEquals('操作失败', $content['message']);
     }
 
     /**
-     * 测试：错误响应 - 使用错误码枚举
+     * 测试：错误响应 - 使用错误码枚举默认消息
      */
     public function test_error_with_error_code_enum(): void
     {
-        $response = $this->controller->testError(TestErrorCode::TEST_ERROR);
+        $response = $this->controller->testError(SystemErrorCode::PARAM_INVALID);
 
         $this->assertEquals(400, $response->getStatusCode());
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals(100001, $content['code']);
-        $this->assertEquals('测试错误', $content['message']);
+        $this->assertEquals(SystemErrorCode::PARAM_INVALID->getCode(), $content['code']);
+        $this->assertEquals(SystemErrorCode::PARAM_INVALID->getMessage(), $content['message']);
     }
 
     /**
@@ -142,10 +116,10 @@ class BaseControllerTest extends TestCase
      */
     public function test_error_with_error_code_enum_and_custom_message(): void
     {
-        $response = $this->controller->testError(TestErrorCode::TEST_ERROR, '覆盖的消息');
+        $response = $this->controller->testError(SystemErrorCode::PARAM_INVALID, '覆盖的消息');
 
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals(100001, $content['code']);
+        $this->assertEquals(SystemErrorCode::PARAM_INVALID->getCode(), $content['code']);
         $this->assertEquals('覆盖的消息', $content['message']);
     }
 
@@ -154,11 +128,11 @@ class BaseControllerTest extends TestCase
      */
     public function test_error_with_defaults(): void
     {
-        $response = $this->controller->testError(100004);
+        $response = $this->controller->testError();
 
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals(100004, $content['code']);
-        $this->assertEquals('操作失败', $content['message']);
+        $this->assertEquals(SystemErrorCode::OPERATION_FAILED->getCode(), $content['code']);
+        $this->assertEquals(SystemErrorCode::OPERATION_FAILED->getMessage(), $content['message']);
     }
 
     /**
@@ -167,30 +141,55 @@ class BaseControllerTest extends TestCase
     public function test_error_with_additional_data(): void
     {
         $data = ['field' => 'name', 'error' => 'required'];
-        $response = $this->controller->testError(100001, '验证失败', $data);
+        $response = $this->controller->testError(SystemErrorCode::PARAM_INVALID, '验证失败', $data);
 
         $content = json_decode($response->getContent(), true);
         $this->assertEquals($data, $content['data']);
     }
 
-    /**
-     * 测试：抛出业务异常 - 使用整数错误码
-     * 注：BaseController::fail() 方法在实际业务中应抛出 WarningException 或 ErrorException
-     */
-    public function test_fail_with_int_code(): void
+    public function test_invalid_argument_error_uses_structured_error_code(): void
     {
-        $this->expectException(\Error::class);
-        $this->controller->testFail(100001, '业务异常');
+        $response = $this->controller->testInvalidArgumentError(new InvalidArgumentException('菜单编码已存在'));
+
+        $content = json_decode($response->getContent(), true);
+        $this->assertEquals(SystemErrorCode::DATA_ALREADY_EXISTS->getCode(), $content['code']);
+        $this->assertEquals('菜单编码已存在', $content['message']);
     }
 
     /**
-     * 测试：抛出业务异常 - 使用错误码枚举
-     * 注：BaseController::fail() 方法在实际业务中应抛出 WarningException 或 ErrorException
+     * 测试：抛出业务异常 - 使用全局错误码枚举
+     */
+    public function test_fail_with_global_error_code(): void
+    {
+        try {
+            $this->controller->testFail(SystemErrorCode::PARAM_INVALID, '业务异常');
+        } catch (WarningException $e) {
+            $this->assertEquals(SystemErrorCode::PARAM_INVALID->getCode(), $e->getBusinessCode());
+            $this->assertEquals('业务异常', $e->getMessage());
+            $this->assertEquals('warning', $e->getLogLevel());
+
+            return;
+        }
+
+        $this->fail('Expected WarningException was not thrown.');
+    }
+
+    /**
+     * 测试：抛出业务异常 - 使用错误码枚举默认消息
      */
     public function test_fail_with_error_code_enum(): void
     {
-        $this->expectException(\Error::class);
-        $this->controller->testFail(TestErrorCode::TEST_ERROR);
+        try {
+            $this->controller->testFail(SystemErrorCode::PARAM_INVALID);
+        } catch (WarningException $e) {
+            $this->assertEquals(SystemErrorCode::PARAM_INVALID->getCode(), $e->getBusinessCode());
+            $this->assertEquals(SystemErrorCode::PARAM_INVALID->getMessage(), $e->getMessage());
+            $this->assertEquals('warning', $e->getLogLevel());
+
+            return;
+        }
+
+        $this->fail('Expected WarningException was not thrown.');
     }
 
     /**

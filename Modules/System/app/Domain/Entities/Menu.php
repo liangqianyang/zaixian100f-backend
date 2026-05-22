@@ -4,37 +4,49 @@ declare(strict_types=1);
 
 namespace Modules\System\Domain\Entities;
 
+use DateTimeImmutable;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
-use DateTimeImmutable;
+use Shared\Domain\OperationLogs\BusinessDomain;
+use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
 
 /**
  * 菜单实体
  */
-class Menu
+class Menu implements OperationLogSubjectInterface
 {
     // 菜单类型常量
-    public const  int TYPE_MENU = 1;
-    public const  int TYPE_IFRAME = 2;
+    public const int TYPE_MENU = 1;
+
+    public const int TYPE_IFRAME = 2;
 
     private ?MenuId $id = null;
+
     private MenuId $parentId;
+
     private string $code;
+
     private string $name;
+
     private int $type;
 
     // 路由相关
     private string $routeName;
+
     private string $path;
+
     private string $component;
+
     private string $redirect;
 
     // 图标相关
     private string $icon;
+
     private string $rightIcon;
 
     // 动画相关
     private string $enterTransition;
+
     private string $leaveTransition;
 
     // 菜单激活
@@ -42,50 +54,59 @@ class Menu
 
     // 显示控制
     private bool $isShow;
+
     private bool $showParent;
+
     private bool $isCache;
+
     private bool $isTab;
+
     private bool $isAffix;
 
     // iframe 相关
     private string $iframeUrl;
+
     private bool $iframeLoading;
 
     // 排序与状态
     private int $sort;
+
     private Status $status;
 
     private ?DateTimeImmutable $createdAt = null;
+
     private ?DateTimeImmutable $updatedAt = null;
 
     /** @var Menu[] 子菜单 */
     private array $children = [];
 
     public function __construct(
-        string  $code,
-        string  $name,
+        string $code,
+        string $name,
         ?MenuId $parentId = null,
-        int     $type = self::TYPE_MENU,
-        string  $routeName = '',
-        string  $path = '',
-        string  $component = '',
-        string  $redirect = '',
-        string  $icon = '',
-        string  $rightIcon = '',
-        string  $enterTransition = '',
-        string  $leaveTransition = '',
-        string  $activeMenu = '',
-        bool    $isShow = true,
-        bool    $showParent = true,
-        bool    $isCache = false,
-        bool    $isTab = true,
-        bool    $isAffix = false,
-        string  $iframeUrl = '',
-        bool    $iframeLoading = true,
-        int     $sort = 99,
+        int $type = self::TYPE_MENU,
+        string $routeName = '',
+        string $path = '',
+        string $component = '',
+        string $redirect = '',
+        string $icon = '',
+        string $rightIcon = '',
+        string $enterTransition = '',
+        string $leaveTransition = '',
+        string $activeMenu = '',
+        bool $isShow = true,
+        bool $showParent = true,
+        bool $isCache = false,
+        bool $isTab = true,
+        bool $isAffix = false,
+        string $iframeUrl = '',
+        bool $iframeLoading = true,
+        int $sort = 99,
         ?Status $status = null
-    )
-    {
+    ) {
+        $this->assertNotBlank($code, '菜单编码');
+        $this->assertNotBlank($name, '菜单名称');
+
         $this->code = $code;
         $this->name = $name;
         $this->parentId = $parentId ?? new MenuId(0);
@@ -117,6 +138,10 @@ class Menu
 
     public function setId(MenuId $id): void
     {
+        if ($this->id !== null) {
+            throw new \LogicException('菜单ID不能重复设置');
+        }
+
         $this->id = $id;
     }
 
@@ -137,6 +162,8 @@ class Menu
 
     public function setCode(string $code): void
     {
+        $this->assertNotBlank($code, '菜单编码');
+
         $this->code = $code;
     }
 
@@ -147,6 +174,8 @@ class Menu
 
     public function setName(string $name): void
     {
+        $this->assertNotBlank($name, '菜单名称');
+
         $this->name = $name;
     }
 
@@ -400,7 +429,7 @@ class Menu
     }
 
     /**
-     * @param Menu[] $children
+     * @param  Menu[]  $children
      */
     public function setChildren(array $children): void
     {
@@ -410,5 +439,62 @@ class Menu
     public function addChild(Menu $child): void
     {
         $this->children[] = $child;
+    }
+
+    public function operationLogBusinessDomain(): BusinessDomain
+    {
+        return BusinessDomain::SYSTEM;
+    }
+
+    public function operationLogBusinessType(): string
+    {
+        return 'menu';
+    }
+
+    public function operationLogTargetType(): string
+    {
+        return 'menu';
+    }
+
+    public function operationLogTargetLabel(): string
+    {
+        return '菜单';
+    }
+
+    public function operationLogTargetId(): ?string
+    {
+        return $this->id === null ? null : (string) $this->id->getValue();
+    }
+
+    public function operationLogTargetName(): string
+    {
+        return $this->name;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function operationLogValues(): array
+    {
+        return [
+            'parent_id' => $this->parentId->getValue(),
+            'code' => $this->code,
+            'name' => $this->name,
+            'type' => $this->type,
+            'route_name' => $this->routeName,
+            'path' => $this->path,
+            'component' => $this->component,
+            'redirect' => $this->redirect,
+            'icon' => $this->icon,
+            'sort' => $this->sort,
+            'status' => $this->status->getValue(),
+        ];
+    }
+
+    private function assertNotBlank(string $value, string $field): void
+    {
+        if (trim($value) === '') {
+            throw new \InvalidArgumentException($field.'不能为空');
+        }
     }
 }

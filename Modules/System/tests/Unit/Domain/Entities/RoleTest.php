@@ -49,6 +49,23 @@ class RoleTest extends TestCase
         $this->assertEquals(1, $role->getId()->getValue());
     }
 
+    public function test_name_cannot_be_blank(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new Role(' ');
+    }
+
+    public function test_role_id_can_only_be_set_once(): void
+    {
+        $role = new Role('管理员');
+        $role->setId(new RoleId(1));
+
+        $this->expectException(\LogicException::class);
+
+        $role->setId(new RoleId(2));
+    }
+
     /**
      * 测试：设置角色权限
      *

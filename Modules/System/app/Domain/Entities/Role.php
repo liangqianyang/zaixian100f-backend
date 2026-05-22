@@ -4,21 +4,29 @@ declare(strict_types=1);
 
 namespace Modules\System\Domain\Entities;
 
+use DateTimeImmutable;
 use Modules\System\Domain\ValueObjects\RoleId;
 use Modules\System\Domain\ValueObjects\Status;
-use DateTimeImmutable;
+use Shared\Domain\OperationLogs\BusinessDomain;
+use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
 
 /**
  * 角色实体
  */
-class Role
+class Role implements OperationLogSubjectInterface
 {
     private ?RoleId $id = null;
+
     private string $name;
+
     private string $description;
+
     private int $sort;
+
     private Status $status;
+
     private ?DateTimeImmutable $createdAt = null;
+
     private ?DateTimeImmutable $updatedAt = null;
 
     /** @var array<int> 权限ID列表 */
@@ -30,6 +38,8 @@ class Role
         int $sort = 0,
         ?Status $status = null
     ) {
+        $this->assertNotBlank($name, '角色名称');
+
         $this->name = $name;
         $this->description = $description;
         $this->sort = $sort;
@@ -43,6 +53,10 @@ class Role
 
     public function setId(RoleId $id): void
     {
+        if ($this->id !== null) {
+            throw new \LogicException('角色ID不能重复设置');
+        }
+
         $this->id = $id;
     }
 
@@ -53,6 +67,8 @@ class Role
 
     public function setName(string $name): void
     {
+        $this->assertNotBlank($name, '角色名称');
+
         $this->name = $name;
     }
 
@@ -125,10 +141,61 @@ class Role
     }
 
     /**
-     * @param array<int> $permissionIds
+     * @param  array<int>  $permissionIds
      */
     public function setPermissionIds(array $permissionIds): void
     {
         $this->permissionIds = $permissionIds;
+    }
+
+    public function operationLogBusinessDomain(): BusinessDomain
+    {
+        return BusinessDomain::SYSTEM;
+    }
+
+    public function operationLogBusinessType(): string
+    {
+        return 'role';
+    }
+
+    public function operationLogTargetType(): string
+    {
+        return 'role';
+    }
+
+    public function operationLogTargetLabel(): string
+    {
+        return '角色';
+    }
+
+    public function operationLogTargetId(): ?string
+    {
+        return $this->id === null ? null : (string) $this->id->getValue();
+    }
+
+    public function operationLogTargetName(): string
+    {
+        return $this->name;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function operationLogValues(): array
+    {
+        return [
+            'name' => $this->name,
+            'description' => $this->description,
+            'sort' => $this->sort,
+            'status' => $this->status->getValue(),
+            'permission_ids' => $this->permissionIds,
+        ];
+    }
+
+    private function assertNotBlank(string $value, string $field): void
+    {
+        if (trim($value) === '') {
+            throw new \InvalidArgumentException($field.'不能为空');
+        }
     }
 }

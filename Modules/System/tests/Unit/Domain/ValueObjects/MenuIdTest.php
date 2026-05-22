@@ -67,7 +67,7 @@ class MenuIdTest extends TestCase
     /**
      * 测试：isRoot 方法对非0 ID返回false
      */
-    public function test_isRoot_returns_false_for_non_zero_id(): void
+    public function test_is_root_returns_false_for_non_zero_id(): void
     {
         $menuId = new MenuId(1);
 

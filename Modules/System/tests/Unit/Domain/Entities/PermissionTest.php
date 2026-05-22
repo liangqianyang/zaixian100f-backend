@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Domain\Entities;
 
-use Modules\System\Domain\Entities\Permission;
-use Modules\System\Domain\ValueObjects\PermissionId;
-use Modules\System\Domain\ValueObjects\MenuId;
-use Modules\System\Domain\ValueObjects\Status;
 use DateTimeImmutable;
+use Modules\System\Domain\Entities\Permission;
+use Modules\System\Domain\ValueObjects\MenuId;
+use Modules\System\Domain\ValueObjects\PermissionId;
+use Modules\System\Domain\ValueObjects\Status;
 use PHPUnit\Framework\TestCase;
 
 class PermissionTest extends TestCase
@@ -35,6 +35,23 @@ class PermissionTest extends TestCase
 
         $permission->setId(new PermissionId(1));
         $this->assertEquals(1, $permission->getId()->getValue());
+    }
+
+    public function test_name_and_code_cannot_be_blank(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new Permission(' ', 'system:user:list');
+    }
+
+    public function test_permission_id_can_only_be_set_once(): void
+    {
+        $permission = new Permission('用户列表', 'system:user:list');
+        $permission->setId(new PermissionId(1));
+
+        $this->expectException(\LogicException::class);
+
+        $permission->setId(new PermissionId(2));
     }
 
     /**
@@ -173,7 +190,7 @@ class PermissionTest extends TestCase
     public function test_can_set_timestamps(): void
     {
         $permission = new Permission('用户列表', 'system:user:list');
-        $now = new DateTimeImmutable();
+        $now = new DateTimeImmutable;
 
         $permission->setCreatedAt($now);
         $permission->setUpdatedAt($now);

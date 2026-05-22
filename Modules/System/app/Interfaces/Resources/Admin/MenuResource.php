@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\System\Interfaces\Resources\Admin;
 
-use Modules\System\Domain\Entities\Menu;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\System\Domain\Entities\Menu;
 
 /**
  * @property Menu $resource
@@ -56,13 +56,14 @@ class MenuResource extends JsonResource
     {
         $data = $this->toArray($request);
         $data['children'] = self::collectionToTreeArray($this->resource->getChildren(), $request);
+
         return $data;
     }
 
     /**
      * 将菜单集合转换为树形数组
      *
-     * @param Menu[] $menus
+     * @param  Menu[]  $menus
      * @return array<array<string, mixed>>
      */
     public static function collectionToTreeArray(array $menus, Request $request): array
@@ -72,6 +73,7 @@ class MenuResource extends JsonResource
             $resource = new self($menu);
             $result[] = $resource->toTreeArray($request);
         }
+
         return $result;
     }
 }

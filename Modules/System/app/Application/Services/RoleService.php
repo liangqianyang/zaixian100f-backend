@@ -4,88 +4,96 @@ declare(strict_types=1);
 
 namespace Modules\System\Application\Services;
 
+use Modules\System\Application\Commands\CreateRoleCommand;
+use Modules\System\Application\Commands\UpdateRoleCommand;
+use Modules\System\Application\Ports\Outbound\PolicySynchronizerInterface;
 use Modules\System\Domain\Entities\Role;
 use Modules\System\Domain\Repositories\RoleRepositoryInterface;
 use Modules\System\Domain\ValueObjects\Status;
-use Modules\System\Infrastructure\Authorization\CasbinManager;
+use Shared\Application\Transactions\TransactionManagerInterface;
+use Shared\Domain\Exceptions\BusinessException;
 
 /**
  * 角色应用服务
  */
-class RoleService
+readonly class RoleService
 {
     public function __construct(
-        private readonly RoleRepositoryInterface $roleRepository,
-        private readonly CasbinManager $casbinManager
-    ) {
-    }
+        private RoleRepositoryInterface $roleRepository,
+        private PolicySynchronizerInterface $policySynchronizer,
+        private TransactionManagerInterface $transactionManager
+    ) {}
 
     /**
      * 创建角色
-     *
-     * @param array<string, mixed> $data
      */
-    public function create(array $data): Role
+    public function create(CreateRoleCommand $command): Role
     {
-        $role = new Role(
-            $data['name'],
-            $data['description'] ?? '',
-            $data['sort'] ?? 0,
-            new Status($data['status'] ?? Status::ENABLED)
-        );
+        return $this->transactionManager->run(function () use ($command): Role {
+            $role = new Role(
+                $command->name,
+                $command->description,
+                $command->sort,
+                new Status($command->status)
+            );
 
-        $role = $this->roleRepository->save($role);
+            $role = $this->roleRepository->save($role);
 
-        // 分配权限
-        if (!empty($data['permission_ids']) && $role->getId() !== null) {
-            $this->roleRepository->assignPermissions($role->getId()->getValue(), $data['permission_ids']);
-            $this->syncCasbinPolicies($role->getId()->getValue(), $data['permission_ids']);
-        }
+            // 分配权限
+            if ($command->permissionIds !== [] && $role->getId() !== null) {
+                $roleId = $role->getId()->getValue();
+                $permissionIds = $command->permissionIds;
+                $this->roleRepository->assignPermissions($roleId, $permissionIds);
+                $this->policySynchronizer->syncRolePermissions($roleId, $permissionIds);
+            }
 
-        return $role;
+            return $role;
+        });
     }
 
     /**
      * 更新角色
-     *
-     * @param array<string, mixed> $data
      */
-    public function update(int $id, array $data): Role
+    public function update(int $id, UpdateRoleCommand $command): Role
     {
-        $role = $this->roleRepository->findById($id);
-        if ($role === null) {
-            throw new \InvalidArgumentException('角色不存在');
-        }
-
-        if (isset($data['name'])) {
-            $role->setName($data['name']);
-        }
-
-        if (isset($data['description'])) {
-            $role->setDescription($data['description']);
-        }
-
-        if (isset($data['sort'])) {
-            $role->setSort($data['sort']);
-        }
-
-        if (isset($data['status'])) {
-            if ($data['status'] === Status::ENABLED) {
-                $role->enable();
-            } else {
-                $role->disable();
+        return $this->transactionManager->run(function () use ($id, $command): Role {
+            $role = $this->roleRepository->findById($id);
+            if ($role === null) {
+                throw BusinessException::notFound('角色不存在');
             }
-        }
 
-        $role = $this->roleRepository->save($role);
+            if ($command->hasName) {
+                $role->setName($command->name ?? '');
+            }
 
-        // 更新权限
-        if (isset($data['permission_ids']) && $role->getId() !== null) {
-            $this->roleRepository->assignPermissions($role->getId()->getValue(), $data['permission_ids']);
-            $this->syncCasbinPolicies($role->getId()->getValue(), $data['permission_ids']);
-        }
+            if ($command->hasDescription) {
+                $role->setDescription($command->description ?? '');
+            }
 
-        return $role;
+            if ($command->hasSort && $command->sort !== null) {
+                $role->setSort($command->sort);
+            }
+
+            if ($command->hasStatus && $command->status !== null) {
+                if ($command->status === Status::ENABLED) {
+                    $role->enable();
+                } else {
+                    $role->disable();
+                }
+            }
+
+            $role = $this->roleRepository->save($role);
+
+            // 更新权限
+            if ($command->hasPermissionIds && $command->permissionIds !== null && $role->getId() !== null) {
+                $roleId = $role->getId()->getValue();
+                $permissionIds = $command->permissionIds;
+                $this->roleRepository->assignPermissions($roleId, $permissionIds);
+                $this->policySynchronizer->syncRolePermissions($roleId, $permissionIds);
+            }
+
+            return $role;
+        });
     }
 
     /**
@@ -93,10 +101,14 @@ class RoleService
      */
     public function delete(int $id): bool
     {
-        // 清除 Casbin 策略
-        $this->clearCasbinPolicies($id);
+        return $this->transactionManager->run(function () use ($id): bool {
+            $deleted = $this->roleRepository->delete($id);
+            if ($deleted) {
+                $this->policySynchronizer->clearRolePermissions($id);
+            }
 
-        return $this->roleRepository->delete($id);
+            return $deleted;
+        });
     }
 
     /**
@@ -110,7 +122,7 @@ class RoleService
     /**
      * 分页查询角色
      *
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: Role[], total: int}
      */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array
@@ -126,36 +138,5 @@ class RoleService
     public function findAllEnabled(): array
     {
         return $this->roleRepository->findAllEnabled();
-    }
-
-    /**
-     * 同步 Casbin 策略
-     *
-     * @param array<int> $permissionIds
-     */
-    private function syncCasbinPolicies(int $roleId, array $permissionIds): void
-    {
-        // 清除旧策略
-        $this->clearCasbinPolicies($roleId);
-
-        // 添加新策略
-        $roleName = 'role_' . $roleId;
-        foreach ($permissionIds as $permissionId) {
-            $this->casbinManager->addPermissionForRole($roleName, 'permission_' . $permissionId);
-        }
-    }
-
-    /**
-     * 清除角色的 Casbin 策略
-     */
-    private function clearCasbinPolicies(int $roleId): void
-    {
-        $roleName = 'role_' . $roleId;
-        $permissions = $this->casbinManager->getPermissionsForRole($roleName);
-        foreach ($permissions as $permission) {
-            if (isset($permission[1])) {
-                $this->casbinManager->removePermissionForRole($roleName, $permission[1]);
-            }
-        }
     }
 }

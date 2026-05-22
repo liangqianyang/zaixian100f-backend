@@ -4,24 +4,34 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Application\Services;
 
-use Tests\TestCase;
-use PHPUnit\Framework\MockObject\MockObject;
+use Modules\System\Application\Commands\CreatePermissionCommand;
+use Modules\System\Application\Commands\UpdatePermissionCommand;
 use Modules\System\Application\Services\PermissionService;
+use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\Entities\Permission;
+use Modules\System\Domain\Repositories\MenuRepositoryInterface;
 use Modules\System\Domain\Repositories\PermissionRepositoryInterface;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
+use Modules\System\Tests\Support\FakeTransactionManager;
+use PHPUnit\Framework\MockObject\MockObject;
+use Shared\Domain\Exceptions\WarningException;
+use Tests\TestCase;
 
 class PermissionServiceTest extends TestCase
 {
     private PermissionService $service;
+
     private PermissionRepositoryInterface&MockObject $repository;
+
+    private MenuRepositoryInterface&MockObject $menuRepository;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->repository = $this->createMock(PermissionRepositoryInterface::class);
-        $this->service = new PermissionService($this->repository);
+        $this->menuRepository = $this->createMock(MenuRepositoryInterface::class);
+        $this->service = new PermissionService($this->repository, $this->menuRepository, new FakeTransactionManager);
     }
 
     /**
@@ -42,7 +52,7 @@ class PermissionServiceTest extends TestCase
             return $permission;
         });
 
-        $result = $this->service->create($data);
+        $result = $this->service->create(CreatePermissionCommand::fromArray($data));
 
         $this->assertInstanceOf(Permission::class, $result);
         $this->assertEquals('用户列表', $result->getName());
@@ -56,13 +66,13 @@ class PermissionServiceTest extends TestCase
     {
         $this->repository->method('existsByCode')->willReturn(true);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(WarningException::class);
         $this->expectExceptionMessage('权限编码已存在');
 
-        $this->service->create([
+        $this->service->create(CreatePermissionCommand::fromArray([
             'name' => '测试权限',
             'code' => 'existing:code',
-        ]);
+        ]));
     }
 
     /**
@@ -88,10 +98,10 @@ class PermissionServiceTest extends TestCase
             return $permission;
         });
 
-        $result = $this->service->update(1, [
+        $result = $this->service->update(1, UpdatePermissionCommand::fromArray([
             'name' => '新权限名',
             'code' => 'new:code',
-        ]);
+        ]));
 
         $this->assertEquals('新权限名', $result->getName());
         $this->assertEquals('new:code', $result->getCode());
@@ -104,10 +114,10 @@ class PermissionServiceTest extends TestCase
     {
         $this->repository->method('findById')->willReturn(null);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(WarningException::class);
         $this->expectExceptionMessage('权限不存在');
 
-        $this->service->update(999, ['name' => '测试']);
+        $this->service->update(999, UpdatePermissionCommand::fromArray(['name' => '测试']));
     }
 
     /**
@@ -130,10 +140,10 @@ class PermissionServiceTest extends TestCase
         $this->repository->method('findById')->willReturn($existingPermission);
         $this->repository->method('existsByCode')->willReturn(true);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(WarningException::class);
         $this->expectExceptionMessage('权限编码已存在');
 
-        $this->service->update(1, ['code' => 'duplicate:code']);
+        $this->service->update(1, UpdatePermissionCommand::fromArray(['code' => 'duplicate:code']));
     }
 
     /**
@@ -199,6 +209,42 @@ class PermissionServiceTest extends TestCase
 
         $this->assertArrayHasKey('data', $result);
         $this->assertArrayHasKey('total', $result);
+    }
+
+    /**
+     * 测试：分页查询权限并附带菜单名称缓存
+     */
+    public function test_paginate_with_menu_names(): void
+    {
+        $permission = new Permission(
+            '权限1',
+            'permission:1',
+            new MenuId(1),
+            '',
+            Permission::TYPE_API,
+            '',
+            '',
+            0,
+            new Status(Status::ENABLED)
+        );
+
+        $menu = new Menu('system:permission', '权限管理');
+        $menu->setId(new MenuId(1));
+
+        $this->repository->method('paginate')->willReturn([
+            'data' => [$permission],
+            'total' => 1,
+        ]);
+
+        $this->menuRepository->expects($this->once())
+            ->method('findByIds')
+            ->with([1])
+            ->willReturn([$menu]);
+
+        $result = $this->service->paginateWithMenuNames([], 1, 15);
+
+        $this->assertSame(1, $result['total']);
+        $this->assertSame('权限管理', $result['menu_name_cache'][1]);
     }
 
     /**

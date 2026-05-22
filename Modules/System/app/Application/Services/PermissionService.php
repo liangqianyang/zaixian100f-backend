@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Modules\System\Application\Services;
 
+use Modules\System\Application\Commands\CreatePermissionCommand;
+use Modules\System\Application\Commands\UpdatePermissionCommand;
 use Modules\System\Domain\Entities\Permission;
+use Modules\System\Domain\Repositories\MenuRepositoryInterface;
 use Modules\System\Domain\Repositories\PermissionRepositoryInterface;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
+use Shared\Application\Transactions\TransactionManagerInterface;
+use Shared\Domain\Exceptions\BusinessException;
 
 /**
  * 权限应用服务
@@ -15,93 +20,94 @@ use Modules\System\Domain\ValueObjects\Status;
 readonly class PermissionService
 {
     public function __construct(
-        private PermissionRepositoryInterface $permissionRepository
-    ) {
-    }
+        private PermissionRepositoryInterface $permissionRepository,
+        private MenuRepositoryInterface $menuRepository,
+        private TransactionManagerInterface $transactionManager
+    ) {}
 
     /**
      * 创建权限
-     *
-     * @param array<string, mixed> $data
      */
-    public function create(array $data): Permission
+    public function create(CreatePermissionCommand $command): Permission
     {
-        if ($this->permissionRepository->existsByCode($data['code'])) {
-            throw new \InvalidArgumentException('权限编码已存在');
-        }
+        return $this->transactionManager->run(function () use ($command): Permission {
+            if ($this->permissionRepository->existsByCode($command->code)) {
+                throw BusinessException::alreadyExists('权限编码已存在');
+            }
 
-        $permission = new Permission(
-            $data['name'],
-            $data['code'],
-            new MenuId($data['menu_id'] ?? 0),
-            $data['description'] ?? '',
-            $data['type'] ?? Permission::TYPE_API,
-            $data['path'] ?? '',
-            strtoupper($data['method'] ?? ''),
-            $data['sort'] ?? 0,
-            new Status($data['status'] ?? Status::ENABLED)
-        );
+            $permission = new Permission(
+                $command->name,
+                $command->code,
+                new MenuId($command->menuId),
+                $command->description,
+                $command->type,
+                $command->path,
+                $command->method,
+                $command->sort,
+                new Status($command->status)
+            );
 
-        return $this->permissionRepository->save($permission);
+            return $this->permissionRepository->save($permission);
+        });
     }
 
     /**
      * 更新权限
-     *
-     * @param array<string, mixed> $data
      */
-    public function update(int $id, array $data): Permission
+    public function update(int $id, UpdatePermissionCommand $command): Permission
     {
-        $permission = $this->permissionRepository->findById($id);
-        if ($permission === null) {
-            throw new \InvalidArgumentException('权限不存在');
-        }
-
-        if (isset($data['code']) && $this->permissionRepository->existsByCode($data['code'], $id)) {
-            throw new \InvalidArgumentException('权限编码已存在');
-        }
-
-        if (isset($data['name'])) {
-            $permission->setName($data['name']);
-        }
-
-        if (isset($data['code'])) {
-            $permission->setCode($data['code']);
-        }
-
-        if (isset($data['menu_id'])) {
-            $permission->setMenuId(new MenuId($data['menu_id']));
-        }
-
-        if (isset($data['description'])) {
-            $permission->setDescription($data['description']);
-        }
-
-        if (isset($data['type'])) {
-            $permission->setType($data['type']);
-        }
-
-        if (isset($data['path'])) {
-            $permission->setPath($data['path']);
-        }
-
-        if (isset($data['method'])) {
-            $permission->setMethod(strtoupper($data['method']));
-        }
-
-        if (isset($data['sort'])) {
-            $permission->setSort($data['sort']);
-        }
-
-        if (isset($data['status'])) {
-            if ($data['status'] === Status::ENABLED) {
-                $permission->enable();
-            } else {
-                $permission->disable();
+        return $this->transactionManager->run(function () use ($id, $command): Permission {
+            $permission = $this->permissionRepository->findById($id);
+            if ($permission === null) {
+                throw BusinessException::notFound('权限不存在');
             }
-        }
 
-        return $this->permissionRepository->save($permission);
+            if ($command->hasCode && $command->code !== null && $this->permissionRepository->existsByCode($command->code, $id)) {
+                throw BusinessException::alreadyExists('权限编码已存在');
+            }
+
+            if ($command->hasName) {
+                $permission->setName($command->name ?? '');
+            }
+
+            if ($command->hasCode) {
+                $permission->setCode($command->code ?? '');
+            }
+
+            if ($command->hasMenuId && $command->menuId !== null) {
+                $permission->setMenuId(new MenuId($command->menuId));
+            }
+
+            if ($command->hasDescription) {
+                $permission->setDescription($command->description ?? '');
+            }
+
+            if ($command->hasType && $command->type !== null) {
+                $permission->setType($command->type);
+            }
+
+            if ($command->hasPath) {
+                $permission->setPath($command->path ?? '');
+            }
+
+            if ($command->hasMethod) {
+                $permission->setMethod($command->method ?? '');
+            }
+
+            if ($command->hasSort && $command->sort !== null) {
+                $permission->setSort($command->sort);
+            }
+
+            if ($command->hasStatus && $command->status !== null) {
+                if ($command->status === Status::ENABLED) {
+                    $permission->enable();
+                } else {
+                    $permission->disable();
+                }
+            }
+
+            return $this->permissionRepository->save($permission);
+        });
     }
 
     /**
@@ -109,7 +115,9 @@ readonly class PermissionService
      */
     public function delete(int $id): bool
     {
-        return $this->permissionRepository->delete($id);
+        return $this->transactionManager->run(
+            fn (): bool => $this->permissionRepository->delete($id)
+        );
     }
 
     /**
@@ -123,12 +131,29 @@ readonly class PermissionService
     /**
      * 分页查询权限
      *
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: Permission[], total: int}
      */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array
     {
         return $this->permissionRepository->paginate($filters, $page, $perPage);
+    }
+
+    /**
+     * 分页查询权限并附带菜单名称缓存
+     *
+     * @param  array<string, mixed>  $filters
+     * @return array{data: Permission[], total: int, menu_name_cache: array<int, string>}
+     */
+    public function paginateWithMenuNames(array $filters = [], int $page = 1, int $perPage = 15): array
+    {
+        $result = $this->paginate($filters, $page, $perPage);
+
+        return [
+            'data' => $result['data'],
+            'total' => $result['total'],
+            'menu_name_cache' => $this->buildMenuNameCache($result['data']),
+        ];
     }
 
     /**
@@ -139,5 +164,32 @@ readonly class PermissionService
     public function findAllEnabled(): array
     {
         return $this->permissionRepository->findAllEnabled();
+    }
+
+    /**
+     * 构建菜单名称缓存
+     *
+     * @param  Permission[]  $permissions
+     * @return array<int, string>
+     */
+    private function buildMenuNameCache(array $permissions): array
+    {
+        $menuIds = array_unique(array_filter(
+            array_map(fn (Permission $permission) => $permission->getMenuId()->getValue(), $permissions)
+        ));
+
+        if (empty($menuIds)) {
+            return [];
+        }
+
+        $cache = [];
+        foreach ($this->menuRepository->findByIds($menuIds) as $menu) {
+            $menuId = $menu->getId();
+            if ($menuId !== null) {
+                $cache[$menuId->getValue()] = $menu->getName();
+            }
+        }
+
+        return $cache;
     }
 }

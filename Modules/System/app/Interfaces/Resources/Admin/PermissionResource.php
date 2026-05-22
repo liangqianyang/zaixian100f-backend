@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\System\Interfaces\Resources\Admin;
 
-use Modules\System\Domain\Entities\Permission;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\System\Domain\Entities\Permission;
 
 /**
  * @property Permission $resource
@@ -17,11 +17,12 @@ class PermissionResource extends JsonResource
     private array $menuNameCache = [];
 
     /**
-     * @param array<int, string> $menuNameCache
+     * @param  array<int, string>  $menuNameCache
      */
     public function setMenuNameCache(array $menuNameCache): self
     {
         $this->menuNameCache = $menuNameCache;
+
         return $this;
     }
 

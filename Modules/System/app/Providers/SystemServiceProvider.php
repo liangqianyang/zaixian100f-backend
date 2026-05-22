@@ -4,15 +4,25 @@ namespace Modules\System\Providers;
 
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
+use Modules\System\Application\Ports\Outbound\PermissionScannerInterface;
+use Modules\System\Application\Ports\Outbound\PolicyEnforcerInterface;
+use Modules\System\Application\Ports\Outbound\PolicySynchronizerInterface;
+use Modules\System\Application\Ports\Outbound\TokenServiceInterface;
+use Modules\System\Domain\Contracts\PasswordHasherInterface;
 use Modules\System\Domain\Repositories\AdminUserRepositoryInterface;
-use Modules\System\Domain\Repositories\RoleRepositoryInterface;
 use Modules\System\Domain\Repositories\MenuRepositoryInterface;
 use Modules\System\Domain\Repositories\PermissionRepositoryInterface;
+use Modules\System\Domain\Repositories\RoleRepositoryInterface;
+use Modules\System\Infrastructure\Authentication\JwtTokenService;
+use Modules\System\Infrastructure\Authorization\CasbinManager;
+use Modules\System\Infrastructure\Authorization\CasbinPolicyEnforcer;
+use Modules\System\Infrastructure\Authorization\CasbinPolicySynchronizer;
 use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\AdminUserRepository;
-use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\RoleRepository;
 use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\MenuRepository;
 use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\PermissionRepository;
-use Modules\System\Infrastructure\Authorization\CasbinManager;
+use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\RoleRepository;
+use Modules\System\Infrastructure\Security\LaravelPasswordHasher;
+use Modules\System\Interfaces\Scanners\ControllerPermissionScanner;
 use Nwidart\Modules\Traits\PathNamespace;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -42,6 +52,9 @@ class SystemServiceProvider extends ServiceProvider
         $router->aliasMiddleware('jwt.auth', \Modules\System\Interfaces\Middleware\JwtAuthMiddleware::class);
         $router->aliasMiddleware('jwt.refresh', \Modules\System\Interfaces\Middleware\TokenRefreshMiddleware::class);
         $router->aliasMiddleware('permission', \Modules\System\Interfaces\Middleware\PermissionMiddleware::class);
+        $router->aliasMiddleware('behavior.log', \Modules\System\Interfaces\Middleware\BehaviorLogMiddleware::class);
+        $router->middlewareGroup('admin.auth', ['jwt.auth', 'jwt.refresh', 'behavior.log']);
+        $router->middlewareGroup('admin.permission', ['jwt.auth', 'jwt.refresh', 'behavior.log', 'permission']);
     }
 
     /**
@@ -59,7 +72,12 @@ class SystemServiceProvider extends ServiceProvider
         $this->app->bind(PermissionRepositoryInterface::class, PermissionRepository::class);
 
         // Casbin 管理器
-        $this->app->singleton(CasbinManager::class, fn() => new CasbinManager());
+        $this->app->singleton(CasbinManager::class, fn () => new CasbinManager);
+        $this->app->bind(PolicyEnforcerInterface::class, CasbinPolicyEnforcer::class);
+        $this->app->bind(PermissionScannerInterface::class, ControllerPermissionScanner::class);
+        $this->app->bind(PolicySynchronizerInterface::class, CasbinPolicySynchronizer::class);
+        $this->app->bind(TokenServiceInterface::class, JwtTokenService::class);
+        $this->app->bind(PasswordHasherInterface::class, LaravelPasswordHasher::class);
     }
 
     /**
@@ -68,10 +86,10 @@ class SystemServiceProvider extends ServiceProvider
     protected function registerCommands(): void
     {
         $this->commands([
-            \Modules\System\Console\Commands\ScanPermissionsCommand::class,
-            \Modules\System\Console\Commands\MakeDddModuleCommand::class,
-            \Modules\System\Console\Commands\MakeEntityCommand::class,
-            \Modules\System\Console\Commands\MakeValueObjectCommand::class,
+            \Modules\System\Interfaces\Console\Commands\ScanPermissionsCommand::class,
+            \Modules\System\Interfaces\Console\Commands\MakeDddModuleCommand::class,
+            \Modules\System\Interfaces\Console\Commands\MakeEntityCommand::class,
+            \Modules\System\Interfaces\Console\Commands\MakeValueObjectCommand::class,
         ]);
     }
 
@@ -115,8 +133,8 @@ class SystemServiceProvider extends ServiceProvider
 
             foreach ($iterator as $file) {
                 if ($file->isFile() && $file->getExtension() === 'php') {
-                    $relativePath = str_replace($configPath . DIRECTORY_SEPARATOR, '', $file->getPathname());
-                    $configKey = $this->nameLower . '.' . str_replace([DIRECTORY_SEPARATOR, '.php'], ['.', ''], $relativePath);
+                    $relativePath = str_replace($configPath.DIRECTORY_SEPARATOR, '', $file->getPathname());
+                    $configKey = $this->nameLower.'.'.str_replace([DIRECTORY_SEPARATOR, '.php'], ['.', ''], $relativePath);
                     $key = ($relativePath === 'config.php') ? $this->nameLower : $configKey;
 
                     $this->publishes([$file->getPathname() => config_path($relativePath)], 'config');

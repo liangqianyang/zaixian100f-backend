@@ -6,61 +6,62 @@ namespace Modules\System\Interfaces\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Modules\System\Application\Ports\Outbound\TokenServiceInterface;
+use Modules\System\Application\Services\AuthorizationService;
+use Shared\Domain\Exceptions\ErrorCode\AuthErrorCode;
 use Symfony\Component\HttpFoundation\Response;
-use Modules\System\Domain\Services\AuthorizationService;
-use Tymon\JWTAuth\Facades\JWTAuth;
 
 /**
  * 权限验证中间件
  */
-class PermissionMiddleware
+readonly class PermissionMiddleware
 {
-    public function __construct(private readonly AuthorizationService $authorizationService)
-    {
-    }
+    public function __construct(
+        private AuthorizationService $authorizationService,
+        private TokenServiceInterface $tokenService
+    ) {}
 
     /**
      * Handle an incoming request.
      *
-     * @param Closure(Request): (Response) $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next, ?string $permission = null): Response
     {
         try {
-            $user = JWTAuth::parseToken()->authenticate();
-            if (!$user) {
+            $userId = $this->tokenService->authenticateCurrentUserId();
+            if ($userId === null) {
                 return response()->json([
-                    'code' => 401,
-                    'message' => '用户不存在',
+                    'code' => AuthErrorCode::ACCOUNT_NOT_FOUND->getCode(),
+                    'message' => AuthErrorCode::ACCOUNT_NOT_FOUND->getMessage(),
                 ], 401);
             }
 
-            $userId = $user->id;
-
             // 如果指定了权限编码，检查该权限
             if ($permission !== null) {
-                if (!$this->authorizationService->hasPermission($userId, $permission)) {
+                if (! $this->authorizationService->hasPermission($userId, $permission)) {
                     return response()->json([
-                        'code' => 403,
-                        'message' => '没有操作权限',
+                        'code' => AuthErrorCode::PERMISSION_DENIED->getCode(),
+                        'message' => AuthErrorCode::PERMISSION_DENIED->getMessage(),
                     ], 403);
                 }
             } else {
                 // 否则根据路由路径和方法检查权限
-                $path = '/' . ltrim($request->path(), '/');
+                $routeUri = $request->route()?->uri();
+                $path = '/'.ltrim($routeUri ?? $request->path(), '/');
                 $method = $request->method();
 
-                if (!$this->authorizationService->hasPathPermission($userId, $path, $method)) {
+                if (! $this->authorizationService->hasPathPermission($userId, $path, $method)) {
                     return response()->json([
-                        'code' => 403,
-                        'message' => '没有操作权限',
+                        'code' => AuthErrorCode::PERMISSION_DENIED->getCode(),
+                        'message' => AuthErrorCode::PERMISSION_DENIED->getMessage(),
                     ], 403);
                 }
             }
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             return response()->json([
-                'code' => 401,
-                'message' => '认证失败',
+                'code' => AuthErrorCode::TOKEN_INVALID->getCode(),
+                'message' => AuthErrorCode::TOKEN_INVALID->getMessage(),
             ], 401);
         }
 

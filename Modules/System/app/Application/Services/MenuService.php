@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\System\Application\Services;
 
+use Modules\System\Application\Commands\CreateMenuCommand;
+use Modules\System\Application\Commands\UpdateMenuCommand;
 use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\Repositories\MenuRepositoryInterface;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
+use Shared\Application\Transactions\TransactionManagerInterface;
+use Shared\Domain\Exceptions\BusinessException;
 
 /**
  * 菜单应用服务
@@ -15,158 +19,158 @@ use Modules\System\Domain\ValueObjects\Status;
 readonly class MenuService
 {
     public function __construct(
-        private MenuRepositoryInterface $menuRepository
-    ) {
-    }
+        private MenuRepositoryInterface $menuRepository,
+        private TransactionManagerInterface $transactionManager
+    ) {}
 
     /**
      * 创建菜单
-     *
-     * @param array<string, mixed> $data
      */
-    public function create(array $data): Menu
+    public function create(CreateMenuCommand $command): Menu
     {
-        if ($this->menuRepository->existsByCode($data['code'])) {
-            throw new \InvalidArgumentException('菜单编码已存在');
-        }
+        return $this->transactionManager->run(function () use ($command): Menu {
+            if ($this->menuRepository->existsByCode($command->code)) {
+                throw BusinessException::alreadyExists('菜单编码已存在');
+            }
 
-        $menu = new Menu(
-            $data['code'],
-            $data['name'],
-            new MenuId($data['parent_id'] ?? 0),
-            $data['type'] ?? Menu::TYPE_MENU,
-            $data['route_name'] ?? '',
-            $data['path'] ?? '',
-            $data['component'] ?? '',
-            $data['redirect'] ?? '',
-            $data['icon'] ?? '',
-            $data['right_icon'] ?? '',
-            $data['enter_transition'] ?? '',
-            $data['leave_transition'] ?? '',
-            $data['active_menu'] ?? '',
-            $data['is_show'] ?? true,
-            $data['show_parent'] ?? true,
-            $data['is_cache'] ?? false,
-            $data['is_tab'] ?? true,
-            $data['is_affix'] ?? false,
-            $data['iframe_url'] ?? '',
-            $data['iframe_loading'] ?? true,
-            $data['sort'] ?? 99,
-            new Status($data['status'] ?? Status::ENABLED)
-        );
+            $menu = new Menu(
+                $command->code,
+                $command->name,
+                new MenuId($command->parentId),
+                $command->type,
+                $command->routeName,
+                $command->path,
+                $command->component,
+                $command->redirect,
+                $command->icon,
+                $command->rightIcon,
+                $command->enterTransition,
+                $command->leaveTransition,
+                $command->activeMenu,
+                $command->isShow,
+                $command->showParent,
+                $command->isCache,
+                $command->isTab,
+                $command->isAffix,
+                $command->iframeUrl,
+                $command->iframeLoading,
+                $command->sort,
+                new Status($command->status)
+            );
 
-        return $this->menuRepository->save($menu);
+            return $this->menuRepository->save($menu);
+        });
     }
 
     /**
      * 更新菜单
-     *
-     * @param array<string, mixed> $data
      */
-    public function update(int $id, array $data): Menu
+    public function update(int $id, UpdateMenuCommand $command): Menu
     {
-        $menu = $this->menuRepository->findById($id);
-        if ($menu === null) {
-            throw new \InvalidArgumentException('菜单不存在');
-        }
-
-        if (isset($data['code']) && $this->menuRepository->existsByCode($data['code'], $id)) {
-            throw new \InvalidArgumentException('菜单编码已存在');
-        }
-
-        if (isset($data['code'])) {
-            $menu->setCode($data['code']);
-        }
-
-        if (isset($data['name'])) {
-            $menu->setName($data['name']);
-        }
-
-        if (isset($data['parent_id'])) {
-            $menu->setParentId(new MenuId($data['parent_id']));
-        }
-
-        if (isset($data['type'])) {
-            $menu->setType($data['type']);
-        }
-
-        if (isset($data['route_name'])) {
-            $menu->setRouteName($data['route_name']);
-        }
-
-        if (isset($data['path'])) {
-            $menu->setPath($data['path']);
-        }
-
-        if (isset($data['component'])) {
-            $menu->setComponent($data['component']);
-        }
-
-        if (isset($data['redirect'])) {
-            $menu->setRedirect($data['redirect']);
-        }
-
-        if (isset($data['icon'])) {
-            $menu->setIcon($data['icon']);
-        }
-
-        if (isset($data['right_icon'])) {
-            $menu->setRightIcon($data['right_icon']);
-        }
-
-        if (isset($data['enter_transition'])) {
-            $menu->setEnterTransition($data['enter_transition']);
-        }
-
-        if (isset($data['leave_transition'])) {
-            $menu->setLeaveTransition($data['leave_transition']);
-        }
-
-        if (isset($data['active_menu'])) {
-            $menu->setActiveMenu($data['active_menu']);
-        }
-
-        if (array_key_exists('is_show', $data)) {
-            $menu->setIsShow((bool) $data['is_show']);
-        }
-
-        if (array_key_exists('show_parent', $data)) {
-            $menu->setShowParent((bool) $data['show_parent']);
-        }
-
-        if (array_key_exists('is_cache', $data)) {
-            $menu->setIsCache((bool) $data['is_cache']);
-        }
-
-        if (array_key_exists('is_tab', $data)) {
-            $menu->setIsTab((bool) $data['is_tab']);
-        }
-
-        if (array_key_exists('is_affix', $data)) {
-            $menu->setIsAffix((bool) $data['is_affix']);
-        }
-
-        if (isset($data['iframe_url'])) {
-            $menu->setIframeUrl($data['iframe_url']);
-        }
-
-        if (array_key_exists('iframe_loading', $data)) {
-            $menu->setIframeLoading((bool) $data['iframe_loading']);
-        }
-
-        if (isset($data['sort'])) {
-            $menu->setSort($data['sort']);
-        }
-
-        if (isset($data['status'])) {
-            if ($data['status'] === Status::ENABLED) {
-                $menu->enable();
-            } else {
-                $menu->disable();
+        return $this->transactionManager->run(function () use ($id, $command): Menu {
+            $menu = $this->menuRepository->findById($id);
+            if ($menu === null) {
+                throw BusinessException::notFound('菜单不存在');
             }
-        }
 
-        return $this->menuRepository->save($menu);
+            if ($command->hasCode && $command->code !== null && $this->menuRepository->existsByCode($command->code, $id)) {
+                throw BusinessException::alreadyExists('菜单编码已存在');
+            }
+
+            if ($command->hasCode) {
+                $menu->setCode($command->code ?? '');
+            }
+
+            if ($command->hasName) {
+                $menu->setName($command->name ?? '');
+            }
+
+            if ($command->hasParentId && $command->parentId !== null) {
+                $menu->setParentId(new MenuId($command->parentId));
+            }
+
+            if ($command->hasType && $command->type !== null) {
+                $menu->setType($command->type);
+            }
+
+            if ($command->hasRouteName) {
+                $menu->setRouteName($command->routeName ?? '');
+            }
+
+            if ($command->hasPath) {
+                $menu->setPath($command->path ?? '');
+            }
+
+            if ($command->hasComponent) {
+                $menu->setComponent($command->component ?? '');
+            }
+
+            if ($command->hasRedirect) {
+                $menu->setRedirect($command->redirect ?? '');
+            }
+
+            if ($command->hasIcon) {
+                $menu->setIcon($command->icon ?? '');
+            }
+
+            if ($command->hasRightIcon) {
+                $menu->setRightIcon($command->rightIcon ?? '');
+            }
+
+            if ($command->hasEnterTransition) {
+                $menu->setEnterTransition($command->enterTransition ?? '');
+            }
+
+            if ($command->hasLeaveTransition) {
+                $menu->setLeaveTransition($command->leaveTransition ?? '');
+            }
+
+            if ($command->hasActiveMenu) {
+                $menu->setActiveMenu($command->activeMenu ?? '');
+            }
+
+            if ($command->hasIsShow && $command->isShow !== null) {
+                $menu->setIsShow($command->isShow);
+            }
+
+            if ($command->hasShowParent && $command->showParent !== null) {
+                $menu->setShowParent($command->showParent);
+            }
+
+            if ($command->hasIsCache && $command->isCache !== null) {
+                $menu->setIsCache($command->isCache);
+            }
+
+            if ($command->hasIsTab && $command->isTab !== null) {
+                $menu->setIsTab($command->isTab);
+            }
+
+            if ($command->hasIsAffix && $command->isAffix !== null) {
+                $menu->setIsAffix($command->isAffix);
+            }
+
+            if ($command->hasIframeUrl) {
+                $menu->setIframeUrl($command->iframeUrl ?? '');
+            }
+
+            if ($command->hasIframeLoading && $command->iframeLoading !== null) {
+                $menu->setIframeLoading($command->iframeLoading);
+            }
+
+            if ($command->hasSort && $command->sort !== null) {
+                $menu->setSort($command->sort);
+            }
+
+            if ($command->hasStatus && $command->status !== null) {
+                if ($command->status === Status::ENABLED) {
+                    $menu->enable();
+                } else {
+                    $menu->disable();
+                }
+            }
+
+            return $this->menuRepository->save($menu);
+        });
     }
 
     /**
@@ -174,11 +178,13 @@ readonly class MenuService
      */
     public function delete(int $id): bool
     {
-        if ($this->menuRepository->hasChildren($id)) {
-            throw new \InvalidArgumentException('该菜单下有子菜单，无法删除');
-        }
+        return $this->transactionManager->run(function () use ($id): bool {
+            if ($this->menuRepository->hasChildren($id)) {
+                throw BusinessException::operationFailed('该菜单下有子菜单，无法删除');
+            }
 
-        return $this->menuRepository->delete($id);
+            return $this->menuRepository->delete($id);
+        });
     }
 
     /**
@@ -202,7 +208,7 @@ readonly class MenuService
     /**
      * 分页查询菜单
      *
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: Menu[], total: int}
      */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array

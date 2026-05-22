@@ -18,11 +18,11 @@ class CasbinManager
     {
         if ($this->enforcer === null) {
             $config = config('casbin');
-            $model = new Model();
+            $model = new Model;
             $model->loadModel($config['model']);
 
             $adapterClass = $config['adapter']['class'];
-            $adapter = new $adapterClass();
+            $adapter = new $adapterClass;
 
             $this->enforcer = new Enforcer($model, $adapter);
         }

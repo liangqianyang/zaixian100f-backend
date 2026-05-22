@@ -4,84 +4,26 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Feature;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\CasbinRuleModel;
+use Modules\System\Tests\Feature\Concerns\AuthenticatesAdminUser;
+use Tests\TestCase;
 
 class AdminUserControllerTest extends TestCase
 {
+    use AuthenticatesAdminUser;
     use RefreshDatabase;
-
-    private string $token;
-    private AdminUserModel $adminUser;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->setupAuthenticatedUser();
-    }
-
-    /**
-     * 设置已认证用户
-     */
-    private function setupAuthenticatedUser(): void
-    {
-        // 创建管理员用户
-        $this->adminUser = AdminUserModel::create([
-            'username' => 'admin',
-            'password' => bcrypt('password123'),
-            'realname' => '管理员',
-            'status' => 1,
-        ]);
-
-        // 创建角色
-        $role = RoleModel::create([
-            'name' => '超级管理员',
-            'description' => '拥有所有权限',
-            'status' => 1,
-        ]);
-
-        // 创建权限
-        $permissions = [
+        $this->setupAuthenticatedUser([
             ['name' => '用户列表', 'code' => 'system:admin_user:list', 'status' => 1],
             ['name' => '用户详情', 'code' => 'system:admin_user:show', 'status' => 1],
             ['name' => '创建用户', 'code' => 'system:admin_user:create', 'status' => 1],
             ['name' => '更新用户', 'code' => 'system:admin_user:update', 'status' => 1],
             ['name' => '删除用户', 'code' => 'system:admin_user:delete', 'status' => 1],
-        ];
-
-        foreach ($permissions as $permData) {
-            $permission = PermissionModel::create($permData);
-            $role->permissions()->attach($permission->id);
-
-            // 添加 Casbin 规则
-            CasbinRuleModel::create([
-                'ptype' => 'p',
-                'v0' => 'role_' . $role->id,
-                'v1' => 'permission_' . $permission->id,
-            ]);
-        }
-
-        // 为用户分配角色
-        $this->adminUser->roles()->attach($role->id);
-
-        // 添加用户角色的 Casbin 规则
-        CasbinRuleModel::create([
-            'ptype' => 'g',
-            'v0' => 'user_' . $this->adminUser->id,
-            'v1' => 'role_' . $role->id,
         ]);
-
-        // 登录获取 token
-        $response = $this->postJson('/api/admin/login', [
-            'username' => 'admin',
-            'password' => 'password123',
-        ]);
-
-        $this->token = $response->json('data.token');
     }
 
     /**
@@ -89,7 +31,7 @@ class AdminUserControllerTest extends TestCase
      */
     public function test_can_list_users(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/admin-users');
 
         $response->assertStatus(200)
@@ -120,8 +62,8 @@ class AdminUserControllerTest extends TestCase
      */
     public function test_can_show_user(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->getJson('/api/admin/admin-users/' . $this->adminUser->id);
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->getJson('/api/admin/admin-users/'.$this->adminUser->id);
 
         $response->assertStatus(200)
             ->assertJsonStructure([
@@ -140,7 +82,7 @@ class AdminUserControllerTest extends TestCase
      */
     public function test_show_non_existent_user_returns_404(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/admin-users/99999');
 
         $response->assertStatus(404);
@@ -151,7 +93,7 @@ class AdminUserControllerTest extends TestCase
      */
     public function test_can_create_user(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/admin-users', [
                 'username' => 'newuser',
                 'password' => 'password123',
@@ -171,6 +113,11 @@ class AdminUserControllerTest extends TestCase
             'username' => 'newuser',
             'realname' => '新用户',
         ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'admin_user',
+            'action' => 'create',
+            'target_type' => 'admin_user',
+        ]);
     }
 
     /**
@@ -178,7 +125,7 @@ class AdminUserControllerTest extends TestCase
      */
     public function test_create_user_fails_when_username_exists(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/admin-users', [
                 'username' => 'admin',
                 'password' => 'password123',
@@ -193,7 +140,7 @@ class AdminUserControllerTest extends TestCase
      */
     public function test_create_user_fails_with_validation_errors(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/admin-users', []);
 
         // 验证失败应该返回 422 状态码
@@ -212,8 +159,8 @@ class AdminUserControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->putJson('/api/admin/admin-users/' . $user->id, [
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->putJson('/api/admin/admin-users/'.$user->id, [
                 'realname' => '已更新用户',
                 'email' => 'updated@example.com',
             ]);
@@ -227,6 +174,11 @@ class AdminUserControllerTest extends TestCase
         $this->assertDatabaseHas('admin_users', [
             'id' => $user->id,
             'realname' => '已更新用户',
+        ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'admin_user',
+            'action' => 'update',
+            'target_id' => (string) $user->id,
         ]);
     }
 
@@ -242,8 +194,8 @@ class AdminUserControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->deleteJson('/api/admin/admin-users/' . $user->id);
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->deleteJson('/api/admin/admin-users/'.$user->id);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -253,6 +205,11 @@ class AdminUserControllerTest extends TestCase
 
         $this->assertDatabaseMissing('admin_users', [
             'id' => $user->id,
+        ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'admin_user',
+            'action' => 'delete',
+            'target_id' => (string) $user->id,
         ]);
     }
 }

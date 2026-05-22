@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+
+set -eu
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+scripts/git-hooks/validate-branch-name.sh
+scripts/git-hooks/check-code-style.sh

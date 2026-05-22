@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Infrastructure\Persistence\Eloquent\Repositories;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\MenuRepository;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
 use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\MenuRepository;
+use Shared\Domain\Exceptions\WarningException;
+use Tests\TestCase;
 
 class MenuRepositoryTest extends TestCase
 {
@@ -21,7 +22,7 @@ class MenuRepositoryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repository = new MenuRepository();
+        $this->repository = new MenuRepository;
     }
 
     /**
@@ -169,6 +170,17 @@ class MenuRepositoryTest extends TestCase
             'id' => $model->id,
             'name' => '新菜单名',
         ]);
+    }
+
+    public function test_save_existing_menu_throws_when_model_missing(): void
+    {
+        $menu = new Menu('missing_menu', '已丢失菜单');
+        $menu->setId(new MenuId(99999));
+
+        $this->expectException(WarningException::class);
+        $this->expectExceptionMessage('菜单不存在，保存失败');
+
+        $this->repository->save($menu);
     }
 
     /**

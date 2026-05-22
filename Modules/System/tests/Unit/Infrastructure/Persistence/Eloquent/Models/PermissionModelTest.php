@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Infrastructure\Persistence\Eloquent\Models;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
+use Tests\TestCase;
 
 class PermissionModelTest extends TestCase
 {

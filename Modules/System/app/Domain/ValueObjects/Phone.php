@@ -12,7 +12,7 @@ final readonly class Phone
     public function __construct(
         private string $value
     ) {
-        if ($value !== '' && !preg_match('/^1[3-9]\d{9}$/', $value)) {
+        if ($value !== '' && ! preg_match('/^1[3-9]\d{9}$/', $value)) {
             throw new \InvalidArgumentException('手机号格式不正确');
         }
     }

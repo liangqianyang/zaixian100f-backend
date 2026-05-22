@@ -24,8 +24,10 @@ class StoreAdminUserRequest extends FormRequest
             'realname' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:100',
             'phone' => 'nullable|string|max:20',
+            'avatar' => 'nullable|string|max:255',
             'status' => 'nullable|integer|in:0,1',
             'role_ids' => 'nullable|array',
+            'role_ids.*' => 'integer',
         ];
     }
 }

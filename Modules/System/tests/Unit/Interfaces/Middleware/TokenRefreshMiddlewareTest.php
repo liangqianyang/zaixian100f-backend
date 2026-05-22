@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Interfaces\Middleware;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
-use Modules\System\Interfaces\Middleware\TokenRefreshMiddleware;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
+use Modules\System\Interfaces\Middleware\TokenRefreshMiddleware;
+use Tests\TestCase;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
 class TokenRefreshMiddlewareTest extends TestCase
@@ -20,7 +20,7 @@ class TokenRefreshMiddlewareTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->middleware = new TokenRefreshMiddleware();
+        $this->middleware = new TokenRefreshMiddleware;
     }
 
     /**
@@ -29,8 +29,9 @@ class TokenRefreshMiddlewareTest extends TestCase
     private function createRequestWithToken(string $uri, string $method, string $token): Request
     {
         $request = Request::create($uri, $method);
-        $request->headers->set('Authorization', 'Bearer ' . $token);
+        $request->headers->set('Authorization', 'Bearer '.$token);
         $this->app->instance('request', $request);
+
         return $request;
     }
 

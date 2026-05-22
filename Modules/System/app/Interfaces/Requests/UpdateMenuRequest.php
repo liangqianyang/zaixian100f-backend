@@ -19,8 +19,8 @@ class UpdateMenuRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'code' => 'nullable|string|max:50',
-            'name' => 'nullable|string|max:50',
+            'code' => 'sometimes|required|string|max:50',
+            'name' => 'sometimes|required|string|max:50',
             'parent_id' => 'nullable|integer',
             'type' => 'nullable|integer|in:1,2',
             'route_name' => 'nullable|string|max:100',

@@ -4,79 +4,28 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Feature;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\CasbinRuleModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
+use Modules\System\Tests\Feature\Concerns\AuthenticatesAdminUser;
+use Tests\TestCase;
 
 class PermissionControllerTest extends TestCase
 {
+    use AuthenticatesAdminUser;
     use RefreshDatabase;
-
-    private string $token;
-    private AdminUserModel $adminUser;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->setupAuthenticatedUser();
-    }
-
-    /**
-     * 设置已认证用户
-     */
-    private function setupAuthenticatedUser(): void
-    {
-        $this->adminUser = AdminUserModel::create([
-            'username' => 'admin',
-            'password' => bcrypt('password123'),
-            'realname' => '管理员',
-            'status' => 1,
-        ]);
-
-        $role = RoleModel::create([
-            'name' => '超级管理员',
-            'description' => '拥有所有权限',
-            'status' => 1,
-        ]);
-
-        $permissions = [
+        $this->setupAuthenticatedUser([
             ['name' => '权限列表', 'code' => 'system:permission:list', 'status' => 1],
             ['name' => '所有权限', 'code' => 'system:permission:all', 'status' => 1],
             ['name' => '权限详情', 'code' => 'system:permission:show', 'status' => 1],
             ['name' => '创建权限', 'code' => 'system:permission:create', 'status' => 1],
             ['name' => '更新权限', 'code' => 'system:permission:update', 'status' => 1],
             ['name' => '删除权限', 'code' => 'system:permission:delete', 'status' => 1],
-        ];
-
-        foreach ($permissions as $permData) {
-            $permission = PermissionModel::create($permData);
-            $role->permissions()->attach($permission->id);
-
-            CasbinRuleModel::create([
-                'ptype' => 'p',
-                'v0' => 'role_' . $role->id,
-                'v1' => 'permission_' . $permission->id,
-            ]);
-        }
-
-        $this->adminUser->roles()->attach($role->id);
-
-        CasbinRuleModel::create([
-            'ptype' => 'g',
-            'v0' => 'user_' . $this->adminUser->id,
-            'v1' => 'role_' . $role->id,
         ]);
-
-        $response = $this->postJson('/api/admin/login', [
-            'username' => 'admin',
-            'password' => 'password123',
-        ]);
-
-        $this->token = $response->json('data.token');
     }
 
     /**
@@ -84,7 +33,7 @@ class PermissionControllerTest extends TestCase
      */
     public function test_can_list_permissions(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/permissions');
 
         $response->assertStatus(200)
@@ -103,7 +52,7 @@ class PermissionControllerTest extends TestCase
      */
     public function test_can_get_all_permissions(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/permissions/all');
 
         $response->assertStatus(200)
@@ -121,8 +70,8 @@ class PermissionControllerTest extends TestCase
     {
         $permission = PermissionModel::first();
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->getJson('/api/admin/permissions/' . $permission->id);
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->getJson('/api/admin/permissions/'.$permission->id);
 
         $response->assertStatus(200)
             ->assertJsonStructure([
@@ -141,7 +90,7 @@ class PermissionControllerTest extends TestCase
      */
     public function test_show_non_existent_permission_returns_404(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/permissions/99999');
 
         $response->assertStatus(404);
@@ -160,7 +109,7 @@ class PermissionControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/permissions', [
                 'name' => '新权限',
                 'code' => 'test:new:permission',
@@ -179,6 +128,11 @@ class PermissionControllerTest extends TestCase
             'name' => '新权限',
             'code' => 'test:new:permission',
         ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'permission',
+            'action' => 'create',
+            'target_type' => 'permission',
+        ]);
     }
 
     /**
@@ -186,7 +140,7 @@ class PermissionControllerTest extends TestCase
      */
     public function test_create_permission_fails_with_validation_errors(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/permissions', []);
 
         $response->assertStatus(422);
@@ -203,8 +157,8 @@ class PermissionControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->putJson('/api/admin/permissions/' . $permission->id, [
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->putJson('/api/admin/permissions/'.$permission->id, [
                 'name' => '更新后权限',
                 'code' => 'updated:permission',
             ]);
@@ -219,6 +173,11 @@ class PermissionControllerTest extends TestCase
             'id' => $permission->id,
             'name' => '更新后权限',
         ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'permission',
+            'action' => 'update',
+            'target_id' => (string) $permission->id,
+        ]);
     }
 
     /**
@@ -232,8 +191,8 @@ class PermissionControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->deleteJson('/api/admin/permissions/' . $permission->id);
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->deleteJson('/api/admin/permissions/'.$permission->id);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -243,6 +202,11 @@ class PermissionControllerTest extends TestCase
 
         $this->assertDatabaseMissing('permissions', [
             'id' => $permission->id,
+        ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'permission',
+            'action' => 'delete',
+            'target_id' => (string) $permission->id,
         ]);
     }
 
@@ -267,7 +231,7 @@ class PermissionControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/permissions', [
                 'name' => '新权限',
                 'code' => 'existing:permission',
@@ -283,13 +247,13 @@ class PermissionControllerTest extends TestCase
      */
     public function test_update_non_existent_permission(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->putJson('/api/admin/permissions/99999', [
                 'name' => '更新权限',
                 'code' => 'updated:permission',
             ]);
 
-        $response->assertStatus(400);
+        $response->assertStatus(404);
     }
 
     /**
@@ -297,10 +261,10 @@ class PermissionControllerTest extends TestCase
      */
     public function test_delete_non_existent_permission(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->deleteJson('/api/admin/permissions/99999');
 
-        $response->assertStatus(400);
+        $response->assertStatus(404);
     }
 
     /**
@@ -314,7 +278,7 @@ class PermissionControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/permissions?name=筛选测试');
 
         $response->assertStatus(200);
@@ -325,7 +289,7 @@ class PermissionControllerTest extends TestCase
      */
     public function test_list_permissions_with_pagination(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/permissions?page=1&per_page=5');
 
         $response->assertStatus(200)
@@ -363,7 +327,7 @@ class PermissionControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/permissions');
 
         $response->assertStatus(200);

@@ -19,7 +19,7 @@ interface RoleRepositoryInterface
     /**
      * 根据ID列表查找角色
      *
-     * @param array<int> $ids
+     * @param  array<int>  $ids
      * @return Role[]
      */
     public function findByIds(array $ids): array;
@@ -37,7 +37,7 @@ interface RoleRepositoryInterface
     /**
      * 分页查询角色列表
      *
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: Role[], total: int}
      */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array;
@@ -52,7 +52,7 @@ interface RoleRepositoryInterface
     /**
      * 为角色分配权限
      *
-     * @param array<int> $permissionIds
+     * @param  array<int>  $permissionIds
      */
     public function assignPermissions(int $roleId, array $permissionIds): void;
 

@@ -80,7 +80,7 @@ class EmailTest extends TestCase
     /**
      * 测试：__toString 方法返回邮箱值
      */
-    public function test_toString_returns_email_value(): void
+    public function test_to_string_returns_email_value(): void
     {
         $email = new Email('test@example.com');
         $this->assertEquals('test@example.com', (string) $email);
@@ -89,7 +89,7 @@ class EmailTest extends TestCase
     /**
      * 测试：isEmpty 对非空邮箱返回 false
      */
-    public function test_isEmpty_returns_false_for_non_empty_email(): void
+    public function test_is_empty_returns_false_for_non_empty_email(): void
     {
         $email = new Email('test@example.com');
         $this->assertFalse($email->isEmpty());

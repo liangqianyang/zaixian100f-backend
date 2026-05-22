@@ -20,11 +20,11 @@ return [
      * 默认携带的 labels，最少要有一个
      */
     'default_labels' => [
-        'project' => 'calculation-middle-platform'
+        'project' => 'zaixian100f-backend',
     ],
 
     /**
      * 使用的 Redis Push 链接，为 null 则使用默认
      */
-    'connection' => 'loki'
+    'connection' => 'loki',
 ];

@@ -4,79 +4,27 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Feature;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\CasbinRuleModel;
+use Modules\System\Tests\Feature\Concerns\AuthenticatesAdminUser;
+use Tests\TestCase;
 
 class RoleControllerTest extends TestCase
 {
+    use AuthenticatesAdminUser;
     use RefreshDatabase;
-
-    private string $token;
-    private AdminUserModel $adminUser;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->setupAuthenticatedUser();
-    }
-
-    /**
-     * 设置已认证用户
-     */
-    private function setupAuthenticatedUser(): void
-    {
-        $this->adminUser = AdminUserModel::create([
-            'username' => 'admin',
-            'password' => bcrypt('password123'),
-            'realname' => '管理员',
-            'status' => 1,
-        ]);
-
-        $role = RoleModel::create([
-            'name' => '超级管理员',
-            'description' => '拥有所有权限',
-            'status' => 1,
-        ]);
-
-        // 创建角色管理权限
-        $permissions = [
+        $this->setupAuthenticatedUser([
             ['name' => '角色列表', 'code' => 'system:role:list', 'status' => 1],
             ['name' => '角色详情', 'code' => 'system:role:show', 'status' => 1],
             ['name' => '创建角色', 'code' => 'system:role:create', 'status' => 1],
             ['name' => '更新角色', 'code' => 'system:role:update', 'status' => 1],
             ['name' => '删除角色', 'code' => 'system:role:delete', 'status' => 1],
             ['name' => '所有角色', 'code' => 'system:role:all', 'status' => 1],
-        ];
-
-        foreach ($permissions as $permData) {
-            $permission = PermissionModel::create($permData);
-            $role->permissions()->attach($permission->id);
-
-            CasbinRuleModel::create([
-                'ptype' => 'p',
-                'v0' => 'role_' . $role->id,
-                'v1' => 'permission_' . $permission->id,
-            ]);
-        }
-
-        $this->adminUser->roles()->attach($role->id);
-
-        CasbinRuleModel::create([
-            'ptype' => 'g',
-            'v0' => 'user_' . $this->adminUser->id,
-            'v1' => 'role_' . $role->id,
         ]);
-
-        $response = $this->postJson('/api/admin/login', [
-            'username' => 'admin',
-            'password' => 'password123',
-        ]);
-
-        $this->token = $response->json('data.token');
     }
 
     /**
@@ -84,7 +32,7 @@ class RoleControllerTest extends TestCase
      */
     public function test_can_list_roles(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/roles');
 
         $response->assertStatus(200)
@@ -103,7 +51,7 @@ class RoleControllerTest extends TestCase
      */
     public function test_can_get_all_roles(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/roles/all');
 
         $response->assertStatus(200)
@@ -121,8 +69,8 @@ class RoleControllerTest extends TestCase
     {
         $role = RoleModel::first();
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->getJson('/api/admin/roles/' . $role->id);
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->getJson('/api/admin/roles/'.$role->id);
 
         $response->assertStatus(200)
             ->assertJsonStructure([
@@ -140,7 +88,7 @@ class RoleControllerTest extends TestCase
      */
     public function test_can_create_role(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/roles', [
                 'name' => '测试角色',
                 'description' => '测试角色描述',
@@ -156,6 +104,11 @@ class RoleControllerTest extends TestCase
         $this->assertDatabaseHas('roles', [
             'name' => '测试角色',
         ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'role',
+            'action' => 'create',
+            'target_type' => 'role',
+        ]);
     }
 
     /**
@@ -163,7 +116,7 @@ class RoleControllerTest extends TestCase
      */
     public function test_create_role_fails_with_validation_errors(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/roles', []);
 
         // 验证失败应该返回 422 状态码
@@ -181,8 +134,8 @@ class RoleControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->putJson('/api/admin/roles/' . $role->id, [
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->putJson('/api/admin/roles/'.$role->id, [
                 'name' => '已更新角色',
                 'description' => '新描述',
             ]);
@@ -197,6 +150,11 @@ class RoleControllerTest extends TestCase
             'id' => $role->id,
             'name' => '已更新角色',
         ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'role',
+            'action' => 'update',
+            'target_id' => (string) $role->id,
+        ]);
     }
 
     /**
@@ -210,8 +168,8 @@ class RoleControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->deleteJson('/api/admin/roles/' . $role->id);
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->deleteJson('/api/admin/roles/'.$role->id);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -222,6 +180,11 @@ class RoleControllerTest extends TestCase
         $this->assertDatabaseMissing('roles', [
             'id' => $role->id,
         ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'role',
+            'action' => 'delete',
+            'target_id' => (string) $role->id,
+        ]);
     }
 
     /**
@@ -229,7 +192,7 @@ class RoleControllerTest extends TestCase
      */
     public function test_show_non_existent_role_returns_404(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/roles/99999');
 
         $response->assertStatus(404);

@@ -10,12 +10,13 @@ namespace Modules\System\Domain\ValueObjects;
 final readonly class Status
 {
     public const int ENABLED = 1;
+
     public const int DISABLED = 0;
 
     public function __construct(
         private int $value
     ) {
-        if (!in_array($value, [self::ENABLED, self::DISABLED], true)) {
+        if (! in_array($value, [self::ENABLED, self::DISABLED], true)) {
             throw new \InvalidArgumentException('状态值不正确');
         }
     }

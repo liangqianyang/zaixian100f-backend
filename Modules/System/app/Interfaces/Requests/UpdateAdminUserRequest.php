@@ -22,9 +22,11 @@ class UpdateAdminUserRequest extends FormRequest
             'realname' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:100',
             'phone' => 'nullable|string|max:20',
+            'avatar' => 'nullable|string|max:255',
             'password' => 'nullable|string|min:6',
             'status' => 'nullable|integer|in:0,1',
             'role_ids' => 'nullable|array',
+            'role_ids.*' => 'integer',
         ];
     }
 }

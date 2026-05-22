@@ -12,7 +12,7 @@ final readonly class Email
     public function __construct(
         private string $value
     ) {
-        if ($value !== '' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
+        if ($value !== '' && ! filter_var($value, FILTER_VALIDATE_EMAIL)) {
             throw new \InvalidArgumentException('邮箱格式不正确');
         }
     }

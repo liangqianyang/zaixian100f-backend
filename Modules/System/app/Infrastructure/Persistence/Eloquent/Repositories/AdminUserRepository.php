@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Modules\System\Infrastructure\Persistence\Eloquent\Repositories;
 
 use DateMalformedStringException;
+use DateTimeImmutable;
 use Modules\System\Domain\Entities\AdminUser;
 use Modules\System\Domain\Repositories\AdminUserRepositoryInterface;
-use Modules\System\Domain\ValueObjects\UserId;
 use Modules\System\Domain\ValueObjects\Email;
-use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\Password;
+use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\Status;
+use Modules\System\Domain\ValueObjects\UserId;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
-use DateTimeImmutable;
+use Shared\Domain\Exceptions\BusinessException;
 
 /**
  * 后台用户仓储实现
@@ -22,30 +23,26 @@ class AdminUserRepository implements AdminUserRepositoryInterface
 {
     /**
      * 根据ID查找用户
-     * @param int $id
-     * @return AdminUser|null
      */
     public function findById(int $id): ?AdminUser
     {
-        $model = AdminUserModel::find($id);
+        $model = AdminUserModel::with('roles:id')->find($id);
+
         return $model ? $this->toEntity($model) : null;
     }
 
     /**
      * 根据用户名查找用户
-     * @param string $username
-     * @return AdminUser|null
      */
     public function findByUsername(string $username): ?AdminUser
     {
-        $model = AdminUserModel::where('username', $username)->first();
+        $model = AdminUserModel::with('roles:id')->where('username', $username)->first();
+
         return $model ? $this->toEntity($model) : null;
     }
 
     /**
      * 保存用户
-     * @param AdminUser $user
-     * @return AdminUser
      */
     public function save(AdminUser $user): AdminUser
     {
@@ -61,9 +58,11 @@ class AdminUserRepository implements AdminUserRepositoryInterface
 
         if ($user->getId() !== null) {
             $model = AdminUserModel::find($user->getId()->getValue());
-            if ($model) {
-                $model->update($data);
+            if ($model === null) {
+                throw BusinessException::notFound('用户不存在，保存失败');
             }
+
+            $model->update($data);
         } else {
             $model = AdminUserModel::create($data);
             $user->setId(new UserId($model->id));
@@ -74,8 +73,6 @@ class AdminUserRepository implements AdminUserRepositoryInterface
 
     /**
      * 删除用户
-     * @param int $id
-     * @return bool
      */
     public function delete(int $id): bool
     {
@@ -85,19 +82,19 @@ class AdminUserRepository implements AdminUserRepositoryInterface
     /**
      * 分页查询用户列表
      *
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: AdminUser[], total: int}
      */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array
     {
-        $query = AdminUserModel::query();
+        $query = AdminUserModel::query()->with('roles:id');
 
         if (isset($filters['username'])) {
-            $query->where('username', 'like', '%' . $filters['username'] . '%');
+            $query->where('username', 'like', '%'.$filters['username'].'%');
         }
 
         if (isset($filters['realname'])) {
-            $query->where('realname', 'like', '%' . $filters['realname'] . '%');
+            $query->where('realname', 'like', '%'.$filters['realname'].'%');
         }
 
         if (isset($filters['status'])) {
@@ -110,16 +107,13 @@ class AdminUserRepository implements AdminUserRepositoryInterface
             ->take($perPage)
             ->get();
 
-        $data = $models->map(fn($model) => $this->toEntity($model))->toArray();
+        $data = $models->map(fn ($model) => $this->toEntity($model))->toArray();
 
         return ['data' => $data, 'total' => $total];
     }
 
     /**
      * 检查用户名是否存在
-     * @param string $username
-     * @param int|null $excludeId
-     * @return bool
      */
     public function existsByUsername(string $username, ?int $excludeId = null): bool
     {
@@ -127,13 +121,14 @@ class AdminUserRepository implements AdminUserRepositoryInterface
         if ($excludeId !== null) {
             $query->where('id', '!=', $excludeId);
         }
+
         return $query->exists();
     }
 
     /**
      * 为用户分配角色
      *
-     * @param array<int> $roleIds
+     * @param  array<int>  $roleIds
      */
     public function assignRoles(int $userId, array $roleIds): void
     {
@@ -151,16 +146,16 @@ class AdminUserRepository implements AdminUserRepositoryInterface
     public function getRoleIds(int $userId): array
     {
         $model = AdminUserModel::find($userId);
-        if (!$model) {
+        if (! $model) {
             return [];
         }
+
         return $model->roles()->pluck('roles.id')->toArray();
     }
 
     /**
      * 将 Eloquent 模型转换为实体
-     * @param AdminUserModel $model
-     * @return AdminUser
+     *
      * @throws DateMalformedStringException
      */
     private function toEntity(AdminUserModel $model): AdminUser
@@ -178,7 +173,11 @@ class AdminUserRepository implements AdminUserRepositoryInterface
         $user->setId(new UserId($model->id));
         $user->setCreatedAt(new DateTimeImmutable($model->created_at->toDateTimeString()));
         $user->setUpdatedAt(new DateTimeImmutable($model->updated_at->toDateTimeString()));
-        $user->setRoleIds($this->getRoleIds($model->id));
+        $roleIds = $model->relationLoaded('roles')
+            ? $model->roles->pluck('id')->map(fn ($id): int => (int) $id)->all()
+            : $this->getRoleIds($model->id);
+
+        $user->setRoleIds($roleIds);
 
         return $user;
     }

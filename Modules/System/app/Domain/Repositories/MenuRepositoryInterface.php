@@ -24,7 +24,7 @@ interface MenuRepositoryInterface
     /**
      * 根据ID列表查找菜单
      *
-     * @param array<int> $ids
+     * @param  array<int>  $ids
      * @return Menu[]
      */
     public function findByIds(array $ids): array;
@@ -42,7 +42,7 @@ interface MenuRepositoryInterface
     /**
      * 分页查询菜单列表
      *
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: Menu[], total: int}
      */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array;

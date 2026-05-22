@@ -34,7 +34,7 @@ interface AdminUserRepositoryInterface
     /**
      * 分页查询用户列表
      *
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: AdminUser[], total: int}
      */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array;
@@ -47,7 +47,7 @@ interface AdminUserRepositoryInterface
     /**
      * 为用户分配角色
      *
-     * @param array<int> $roleIds
+     * @param  array<int>  $roleIds
      */
     public function assignRoles(int $userId, array $roleIds): void;
 

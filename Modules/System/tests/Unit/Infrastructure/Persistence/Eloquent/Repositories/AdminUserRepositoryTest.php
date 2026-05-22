@@ -4,16 +4,19 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Infrastructure\Persistence\Eloquent\Repositories;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\AdminUserRepository;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use Modules\System\Domain\Entities\AdminUser;
 use Modules\System\Domain\ValueObjects\Email;
-use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\Password;
+use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\Status;
+use Modules\System\Domain\ValueObjects\UserId;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\AdminUserRepository;
+use Modules\System\Tests\Support\FakePasswordHasher;
+use Shared\Domain\Exceptions\WarningException;
+use Tests\TestCase;
 
 class AdminUserRepositoryTest extends TestCase
 {
@@ -21,10 +24,13 @@ class AdminUserRepositoryTest extends TestCase
 
     private AdminUserRepository $repository;
 
+    private FakePasswordHasher $passwordHasher;
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repository = new AdminUserRepository();
+        $this->repository = new AdminUserRepository;
+        $this->passwordHasher = new FakePasswordHasher;
     }
 
     /**
@@ -90,7 +96,7 @@ class AdminUserRepositoryTest extends TestCase
     {
         $user = new AdminUser(
             'newuser',
-            Password::fromPlainText('password123'),
+            Password::fromPlainText('password123', $this->passwordHasher),
             '新用户',
             new Email('new@example.com'),
             new Phone('13800138000'),
@@ -128,6 +134,20 @@ class AdminUserRepositoryTest extends TestCase
             'id' => $model->id,
             'realname' => '新名称',
         ]);
+    }
+
+    public function test_save_existing_user_throws_when_model_missing(): void
+    {
+        $user = new AdminUser(
+            'missinguser',
+            Password::fromPlainText('password123', $this->passwordHasher)
+        );
+        $user->setId(new UserId(99999));
+
+        $this->expectException(WarningException::class);
+        $this->expectExceptionMessage('用户不存在，保存失败');
+
+        $this->repository->save($user);
     }
 
     /**

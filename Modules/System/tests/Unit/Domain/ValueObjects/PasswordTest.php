@@ -5,16 +5,25 @@ declare(strict_types=1);
 namespace Modules\System\Tests\Unit\Domain\ValueObjects;
 
 use Modules\System\Domain\ValueObjects\Password;
+use Modules\System\Tests\Support\FakePasswordHasher;
 use Tests\TestCase;
 
 class PasswordTest extends TestCase
 {
+    private FakePasswordHasher $passwordHasher;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->passwordHasher = new FakePasswordHasher;
+    }
+
     /**
      * 测试：从明文密码创建成功
      */
     public function test_can_create_password_from_plain_text(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
 
         $this->assertNotEmpty($password->getValue());
         $this->assertNotEquals('password123', $password->getValue());
@@ -28,7 +37,7 @@ class PasswordTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('密码长度不能少于6位');
 
-        Password::fromPlainText('12345');
+        Password::fromPlainText('12345', $this->passwordHasher);
     }
 
     /**
@@ -36,7 +45,7 @@ class PasswordTest extends TestCase
      */
     public function test_password_with_6_chars_succeeds(): void
     {
-        $password = Password::fromPlainText('123456');
+        $password = Password::fromPlainText('123456', $this->passwordHasher);
 
         $this->assertNotEmpty($password->getValue());
     }
@@ -57,9 +66,9 @@ class PasswordTest extends TestCase
      */
     public function test_verify_correct_password_returns_true(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
 
-        $this->assertTrue($password->verify('password123'));
+        $this->assertTrue($password->verify('password123', $this->passwordHasher));
     }
 
     /**
@@ -67,17 +76,17 @@ class PasswordTest extends TestCase
      */
     public function test_verify_wrong_password_returns_false(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
 
-        $this->assertFalse($password->verify('wrongpassword'));
+        $this->assertFalse($password->verify('wrongpassword', $this->passwordHasher));
     }
 
     /**
      * 测试：__toString 返回哈希值
      */
-    public function test_toString_returns_hashed_value(): void
+    public function test_to_string_returns_hashed_value(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
 
         $this->assertEquals($password->getValue(), (string) $password);
     }

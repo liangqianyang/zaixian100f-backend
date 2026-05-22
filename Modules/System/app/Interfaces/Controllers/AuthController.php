@@ -4,18 +4,25 @@ declare(strict_types=1);
 
 namespace Modules\System\Interfaces\Controllers;
 
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Modules\System\Application\Services\AuthService;
 use Modules\System\Interfaces\Requests\LoginRequest;
-use Illuminate\Http\JsonResponse;
+use Modules\System\Interfaces\Resources\Admin\MenuResource;
+use Shared\Application\Commands\RecordBehaviorLogCommand;
+use Shared\Application\Services\BehaviorLogService;
+use Shared\Domain\BehaviorLogs\BehaviorType;
+use Shared\Domain\Exceptions\ErrorCode\AuthErrorCode;
 
 /**
  * 认证控制器
  */
 class AuthController extends BaseController
 {
-    public function __construct(private readonly AuthService $authService)
-    {
-    }
+    public function __construct(
+        private readonly AuthService $authService,
+        private readonly BehaviorLogService $behaviorLogService
+    ) {}
 
     /**
      * 用户登录
@@ -28,10 +35,28 @@ class AuthController extends BaseController
         );
 
         if ($result === null) {
-            return $this->error('用户名或密码错误', httpStatus: 401);
+            return $this->error(AuthErrorCode::INVALID_CREDENTIALS, httpStatus: 401);
         }
 
-        return $this->success($result, '登录成功');
+        $user = $result->user;
+        $operatorName = $user->displayName();
+        $this->behaviorLogService->recordQuietly(new RecordBehaviorLogCommand(
+            actionName: BehaviorType::BACKEND_LOGIN->value,
+            actionLabel: BehaviorType::BACKEND_LOGIN->label(),
+            userId: $user->id,
+            userName: $operatorName,
+            path: '/api/admin/login',
+            method: $request->method(),
+            statusCode: 200,
+            requestId: $request->headers->get('X-Request-Id') ?? $request->headers->get('X-Correlation-Id') ?? '',
+            data: [
+                'username' => $user->username,
+            ],
+            ip: $request->ip(),
+            userAgent: (string) $request->userAgent()
+        ));
+
+        return $this->success($result->toArray(), '登录成功');
     }
 
     /**
@@ -40,21 +65,26 @@ class AuthController extends BaseController
     public function logout(): JsonResponse
     {
         $this->authService->logout();
+
         return $this->success(null, '退出成功');
     }
 
     /**
      * 获取当前用户信息
      */
-    public function me(): JsonResponse
+    public function me(Request $request): JsonResponse
     {
         $result = $this->authService->getCurrentUser();
 
         if ($result === null) {
-            return $this->error('获取用户信息失败', httpStatus: 401);
+            return $this->error(AuthErrorCode::TOKEN_INVALID, '获取用户信息失败', httpStatus: 401);
         }
 
-        return $this->success($result);
+        return $this->success([
+            'user' => $result->user->toArray(),
+            'menus' => MenuResource::collectionToTreeArray($result->menus, $request),
+            'permissions' => $result->permissions,
+        ]);
     }
 
     /**
@@ -65,7 +95,7 @@ class AuthController extends BaseController
         $token = $this->authService->refreshToken();
 
         if ($token === null) {
-            return $this->error('Token 刷新失败', httpStatus: 401);
+            return $this->error(AuthErrorCode::TOKEN_REFRESH_FAILED, httpStatus: 401);
         }
 
         return $this->success(['token' => $token]);

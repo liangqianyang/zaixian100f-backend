@@ -27,7 +27,7 @@ class LokiStackFactory
     use ParsesLogConfiguration;
 
     /**
-     * @param array{filename: string, level: string, days: int, permission: int, name: ?string, with_file: ?bool} $config
+     * @param  array{filename: string, level: string, days: int, permission: int, name: ?string, with_file: ?bool}  $config
      */
     public function __invoke(array $config): Logger
     {
@@ -45,7 +45,7 @@ class LokiStackFactory
 
         if ($withFile) {
             $handlers[] = new RotatingFileHandler(
-                storage_path('logs/' . $config['filename']),
+                storage_path('logs/'.$config['filename']),
                 $config['days'] ?? 7,
                 $level,
                 $bubble,

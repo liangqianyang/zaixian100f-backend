@@ -6,9 +6,8 @@ namespace Modules\System\Tests\Unit\Domain\Entities;
 
 use Modules\System\Domain\Entities\AdminUser;
 use Modules\System\Domain\ValueObjects\Password;
-use Modules\System\Domain\ValueObjects\Email;
-use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\UserId;
+use Modules\System\Tests\Support\FakePasswordHasher;
 use Tests\TestCase;
 
 /**
@@ -22,6 +21,14 @@ use Tests\TestCase;
  */
 class AdminUserTest extends TestCase
 {
+    private FakePasswordHasher $passwordHasher;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->passwordHasher = new FakePasswordHasher;
+    }
+
     /**
      * 测试：创建后台用户
      *
@@ -31,7 +38,7 @@ class AdminUserTest extends TestCase
      */
     public function test_can_create_admin_user(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
         $user = new AdminUser('admin', $password);
 
         $this->assertEquals('admin', $user->getUsername());
@@ -46,11 +53,29 @@ class AdminUserTest extends TestCase
      */
     public function test_can_set_user_id(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
         $user = new AdminUser('admin', $password);
         $user->setId(new UserId(1));
 
         $this->assertEquals(1, $user->getId()->getValue());
+    }
+
+    public function test_username_cannot_be_blank(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        new AdminUser(' ', Password::fromPlainText('password123', $this->passwordHasher));
+    }
+
+    public function test_user_id_can_only_be_set_once(): void
+    {
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
+        $user = new AdminUser('admin', $password);
+        $user->setId(new UserId(1));
+
+        $this->expectException(\LogicException::class);
+
+        $user->setId(new UserId(2));
     }
 
     /**
@@ -62,11 +87,11 @@ class AdminUserTest extends TestCase
      */
     public function test_can_verify_password(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
         $user = new AdminUser('admin', $password);
 
-        $this->assertTrue($user->verifyPassword('password123'));
-        $this->assertFalse($user->verifyPassword('wrongpassword'));
+        $this->assertTrue($user->verifyPassword('password123', $this->passwordHasher));
+        $this->assertFalse($user->verifyPassword('wrongpassword', $this->passwordHasher));
     }
 
     /**
@@ -79,7 +104,7 @@ class AdminUserTest extends TestCase
      */
     public function test_can_enable_and_disable_user(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
         $user = new AdminUser('admin', $password);
 
         $this->assertTrue($user->isEnabled());
@@ -100,14 +125,14 @@ class AdminUserTest extends TestCase
      */
     public function test_can_change_password(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
         $user = new AdminUser('admin', $password);
 
-        $newPassword = Password::fromPlainText('newpassword456');
+        $newPassword = Password::fromPlainText('newpassword456', $this->passwordHasher);
         $user->changePassword($newPassword);
 
-        $this->assertTrue($user->verifyPassword('newpassword456'));
-        $this->assertFalse($user->verifyPassword('password123'));
+        $this->assertTrue($user->verifyPassword('newpassword456', $this->passwordHasher));
+        $this->assertFalse($user->verifyPassword('password123', $this->passwordHasher));
     }
 
     /**
@@ -118,7 +143,7 @@ class AdminUserTest extends TestCase
      */
     public function test_can_set_role_ids(): void
     {
-        $password = Password::fromPlainText('password123');
+        $password = Password::fromPlainText('password123', $this->passwordHasher);
         $user = new AdminUser('admin', $password);
         $user->setRoleIds([1, 2, 3]);
 

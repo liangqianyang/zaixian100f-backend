@@ -4,30 +4,50 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Application\Services;
 
-use Tests\TestCase;
-use PHPUnit\Framework\MockObject\MockObject;
+use Modules\System\Application\Ports\Outbound\TokenServiceInterface;
+use Modules\System\Application\Services\AuthorizationService;
 use Modules\System\Application\Services\AuthService;
 use Modules\System\Domain\Entities\AdminUser;
 use Modules\System\Domain\Repositories\AdminUserRepositoryInterface;
-use Modules\System\Domain\Services\AuthorizationService;
 use Modules\System\Domain\ValueObjects\Email;
-use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\Password;
+use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Domain\ValueObjects\UserId;
+use Modules\System\Tests\Support\FakePasswordHasher;
+use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\LoggerInterface;
+use Tests\TestCase;
 
 class AuthServiceTest extends TestCase
 {
     private AuthService $service;
+
     private AdminUserRepositoryInterface&MockObject $userRepository;
+
     private AuthorizationService&MockObject $authorizationService;
+
+    private TokenServiceInterface&MockObject $tokenService;
+
+    private FakePasswordHasher $passwordHasher;
+
+    private LoggerInterface&MockObject $logger;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->userRepository = $this->createMock(AdminUserRepositoryInterface::class);
         $this->authorizationService = $this->createMock(AuthorizationService::class);
-        $this->service = new AuthService($this->userRepository, $this->authorizationService);
+        $this->tokenService = $this->createMock(TokenServiceInterface::class);
+        $this->passwordHasher = new FakePasswordHasher;
+        $this->logger = $this->createMock(LoggerInterface::class);
+        $this->service = new AuthService(
+            $this->userRepository,
+            $this->authorizationService,
+            $this->tokenService,
+            $this->passwordHasher,
+            $this->logger
+        );
     }
 
     /**
@@ -43,13 +63,43 @@ class AuthServiceTest extends TestCase
     }
 
     /**
+     * 测试：登录成功
+     */
+    public function test_login_successfully_issues_token(): void
+    {
+        $user = new AdminUser(
+            'testuser',
+            Password::fromPlainText('password123', $this->passwordHasher),
+            '测试用户',
+            new Email('test@example.com'),
+            new Phone('13800138000'),
+            '',
+            new Status(Status::ENABLED)
+        );
+        $user->setId(new UserId(1));
+
+        $this->userRepository->method('findByUsername')->with('testuser')->willReturn($user);
+        $this->tokenService->expects($this->once())
+            ->method('issueForUserId')
+            ->with(1)
+            ->willReturn('jwt-token');
+
+        $result = $this->service->login('testuser', 'password123');
+
+        $this->assertNotNull($result);
+        $this->assertSame('jwt-token', $result->token);
+        $this->assertSame(1, $result->user->id);
+        $this->assertSame('testuser', $result->user->username);
+    }
+
+    /**
      * 测试：登录失败 - 用户已禁用
      */
     public function test_login_fails_when_user_disabled(): void
     {
         $user = new AdminUser(
             'testuser',
-            Password::fromPlainText('password123'),
+            Password::fromPlainText('password123', $this->passwordHasher),
             '测试用户',
             new Email(''),
             new Phone(''),
@@ -71,7 +121,7 @@ class AuthServiceTest extends TestCase
     {
         $user = new AdminUser(
             'testuser',
-            Password::fromPlainText('correct_password'),
+            Password::fromPlainText('correct_password', $this->passwordHasher),
             '测试用户',
             new Email(''),
             new Phone(''),
@@ -93,7 +143,7 @@ class AuthServiceTest extends TestCase
     {
         $user = new AdminUser(
             'testuser',
-            Password::fromPlainText('password123'),
+            Password::fromPlainText('password123', $this->passwordHasher),
             '测试用户',
             new Email(''),
             new Phone(''),

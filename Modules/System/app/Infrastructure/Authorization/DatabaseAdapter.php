@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\System\Infrastructure\Authorization;
 
-use Casbin\Persist\Adapter;
 use Casbin\Model\Model;
+use Casbin\Persist\Adapter;
 use Casbin\Persist\AdapterHelper;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\CasbinRuleModel;
 
@@ -24,27 +24,7 @@ class DatabaseAdapter implements Adapter
         $rules = CasbinRuleModel::all();
 
         foreach ($rules as $rule) {
-            $line = $rule->ptype;
-            if ($rule->v0 !== '') {
-                $line .= ', ' . $rule->v0;
-            }
-            if ($rule->v1 !== '') {
-                $line .= ', ' . $rule->v1;
-            }
-            if ($rule->v2 !== '') {
-                $line .= ', ' . $rule->v2;
-            }
-            if ($rule->v3 !== '') {
-                $line .= ', ' . $rule->v3;
-            }
-            if ($rule->v4 !== '') {
-                $line .= ', ' . $rule->v4;
-            }
-            if ($rule->v5 !== '') {
-                $line .= ', ' . $rule->v5;
-            }
-
-            $this->loadPolicyLine(trim($line), $model);
+            $this->loadPolicyLine($this->formatPolicyLine($rule), $model);
         }
     }
 
@@ -62,9 +42,7 @@ class DatabaseAdapter implements Adapter
     /**
      * 添加策略
      *
-     * @param string $sec
-     * @param string $ptype
-     * @param array<string> $rule
+     * @param  array<string>  $rule
      */
     public function addPolicy(string $sec, string $ptype, array $rule): void
     {
@@ -74,16 +52,22 @@ class DatabaseAdapter implements Adapter
     /**
      * 移除策略
      *
-     * @param string $sec
-     * @param string $ptype
-     * @param array<string> $rule
+     * @param  array<string>  $rule
      */
     public function removePolicy(string $sec, string $ptype, array $rule): void
     {
         $query = CasbinRuleModel::where('ptype', $ptype);
 
         foreach ($rule as $key => $value) {
-            $query->where('v' . $key, $value);
+            if ($ptype === 'p' && $key === 2 && $value === '*') {
+                $query->where(function ($query): void {
+                    $query->where('v2', '*')->orWhere('v2', '');
+                });
+
+                continue;
+            }
+
+            $query->where('v'.$key, $value);
         }
 
         $query->delete();
@@ -91,11 +75,6 @@ class DatabaseAdapter implements Adapter
 
     /**
      * 移除过滤的策略
-     *
-     * @param string $sec
-     * @param string $ptype
-     * @param int $fieldIndex
-     * @param string ...$fieldValues
      */
     public function removeFilteredPolicy(string $sec, string $ptype, int $fieldIndex, string ...$fieldValues): void
     {
@@ -103,7 +82,7 @@ class DatabaseAdapter implements Adapter
 
         foreach ($fieldValues as $key => $value) {
             if ($value !== '') {
-                $query->where('v' . ($fieldIndex + $key), $value);
+                $query->where('v'.($fieldIndex + $key), $value);
             }
         }
 
@@ -113,8 +92,7 @@ class DatabaseAdapter implements Adapter
     /**
      * 保存策略行
      *
-     * @param string $ptype
-     * @param array<string> $rule
+     * @param  array<string>  $rule
      */
     private function savePolicyLine(string $ptype, array $rule): void
     {
@@ -129,6 +107,26 @@ class DatabaseAdapter implements Adapter
         ];
 
         CasbinRuleModel::create($data);
+    }
+
+    private function formatPolicyLine(CasbinRuleModel $rule): string
+    {
+        $fields = [$rule->ptype];
+
+        if ($rule->ptype === 'p') {
+            $fields[] = $rule->v0;
+            $fields[] = $rule->v1;
+            $fields[] = $rule->v2 !== '' ? $rule->v2 : '*';
+        } else {
+            foreach ([$rule->v0, $rule->v1, $rule->v2, $rule->v3, $rule->v4, $rule->v5] as $value) {
+                if ($value === '') {
+                    break;
+                }
+                $fields[] = $value;
+            }
+        }
+
+        return implode(', ', $fields);
     }
 
     /**

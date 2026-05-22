@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\System\Interfaces\Resources\Admin;
 
-use Modules\System\Domain\Entities\Role;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\System\Domain\Entities\Role;
 
 /**
  * @property Role $resource

@@ -7,8 +7,8 @@ namespace Modules\System\Interfaces\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Tymon\JWTAuth\Facades\JWTAuth;
 use Tymon\JWTAuth\Exceptions\TokenExpiredException;
+use Tymon\JWTAuth\Facades\JWTAuth;
 
 /**
  * Token 自动刷新中间件
@@ -24,7 +24,7 @@ class TokenRefreshMiddleware
     /**
      * Handle an incoming request.
      *
-     * @param Closure(Request): (Response) $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -38,14 +38,14 @@ class TokenRefreshMiddleware
             // 如果 Token 在最后 1 小时内，自动刷新
             if ($exp - $now <= self::REFRESH_THRESHOLD && $exp > $now) {
                 $newToken = JWTAuth::refresh();
-                $response->headers->set('Authorization', 'Bearer ' . $newToken);
+                $response->headers->set('Authorization', 'Bearer '.$newToken);
                 $response->headers->set('Access-Control-Expose-Headers', 'Authorization');
             }
         } catch (TokenExpiredException $e) {
             // Token 已过期，尝试刷新
             try {
                 $newToken = JWTAuth::refresh();
-                $response->headers->set('Authorization', 'Bearer ' . $newToken);
+                $response->headers->set('Authorization', 'Bearer '.$newToken);
                 $response->headers->set('Access-Control-Expose-Headers', 'Authorization');
             } catch (\Exception $e) {
                 // 刷新失败，不处理

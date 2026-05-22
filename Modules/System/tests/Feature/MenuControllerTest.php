@@ -4,79 +4,27 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Feature;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\CasbinRuleModel;
+use Modules\System\Tests\Feature\Concerns\AuthenticatesAdminUser;
+use Tests\TestCase;
 
 class MenuControllerTest extends TestCase
 {
+    use AuthenticatesAdminUser;
     use RefreshDatabase;
-
-    private string $token;
-    private AdminUserModel $adminUser;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->setupAuthenticatedUser();
-    }
-
-    /**
-     * 设置已认证用户
-     */
-    private function setupAuthenticatedUser(): void
-    {
-        $this->adminUser = AdminUserModel::create([
-            'username' => 'admin',
-            'password' => bcrypt('password123'),
-            'realname' => '管理员',
-            'status' => 1,
-        ]);
-
-        $role = RoleModel::create([
-            'name' => '超级管理员',
-            'description' => '拥有所有权限',
-            'status' => 1,
-        ]);
-
-        $permissions = [
+        $this->setupAuthenticatedUser([
             ['name' => '菜单列表', 'code' => 'system:menu:list', 'status' => 1],
             ['name' => '菜单树', 'code' => 'system:menu:tree', 'status' => 1],
             ['name' => '菜单详情', 'code' => 'system:menu:show', 'status' => 1],
             ['name' => '创建菜单', 'code' => 'system:menu:create', 'status' => 1],
             ['name' => '更新菜单', 'code' => 'system:menu:update', 'status' => 1],
             ['name' => '删除菜单', 'code' => 'system:menu:delete', 'status' => 1],
-        ];
-
-        foreach ($permissions as $permData) {
-            $permission = PermissionModel::create($permData);
-            $role->permissions()->attach($permission->id);
-
-            CasbinRuleModel::create([
-                'ptype' => 'p',
-                'v0' => 'role_' . $role->id,
-                'v1' => 'permission_' . $permission->id,
-            ]);
-        }
-
-        $this->adminUser->roles()->attach($role->id);
-
-        CasbinRuleModel::create([
-            'ptype' => 'g',
-            'v0' => 'user_' . $this->adminUser->id,
-            'v1' => 'role_' . $role->id,
         ]);
-
-        $response = $this->postJson('/api/admin/login', [
-            'username' => 'admin',
-            'password' => 'password123',
-        ]);
-
-        $this->token = $response->json('data.token');
     }
 
     /**
@@ -84,7 +32,7 @@ class MenuControllerTest extends TestCase
      */
     public function test_can_list_menus(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/menus');
 
         $response->assertStatus(200)
@@ -112,7 +60,7 @@ class MenuControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/menus/tree');
 
         $response->assertStatus(200)
@@ -136,8 +84,8 @@ class MenuControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->getJson('/api/admin/menus/' . $menu->id);
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->getJson('/api/admin/menus/'.$menu->id);
 
         $response->assertStatus(200)
             ->assertJsonStructure([
@@ -156,7 +104,7 @@ class MenuControllerTest extends TestCase
      */
     public function test_show_non_existent_menu_returns_404(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->getJson('/api/admin/menus/99999');
 
         $response->assertStatus(404);
@@ -167,7 +115,7 @@ class MenuControllerTest extends TestCase
      */
     public function test_can_create_menu(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/menus', [
                 'name' => '新菜单',
                 'code' => 'new_menu',
@@ -186,6 +134,11 @@ class MenuControllerTest extends TestCase
             'name' => '新菜单',
             'code' => 'new_menu',
         ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'menu',
+            'action' => 'create',
+            'target_type' => 'menu',
+        ]);
     }
 
     /**
@@ -193,7 +146,7 @@ class MenuControllerTest extends TestCase
      */
     public function test_create_menu_fails_with_validation_errors(): void
     {
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
             ->postJson('/api/admin/menus', []);
 
         $response->assertStatus(422);
@@ -212,8 +165,8 @@ class MenuControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->putJson('/api/admin/menus/' . $menu->id, [
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->putJson('/api/admin/menus/'.$menu->id, [
                 'name' => '更新后菜单',
                 'code' => 'updated_menu',
                 'type' => 1,
@@ -230,6 +183,11 @@ class MenuControllerTest extends TestCase
             'id' => $menu->id,
             'name' => '更新后菜单',
         ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'menu',
+            'action' => 'update',
+            'target_id' => (string) $menu->id,
+        ]);
     }
 
     /**
@@ -245,8 +203,8 @@ class MenuControllerTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $this->token)
-            ->deleteJson('/api/admin/menus/' . $menu->id);
+        $response = $this->withHeader('Authorization', 'Bearer '.$this->token)
+            ->deleteJson('/api/admin/menus/'.$menu->id);
 
         $response->assertStatus(200)
             ->assertJson([
@@ -256,6 +214,11 @@ class MenuControllerTest extends TestCase
 
         $this->assertDatabaseMissing('menus', [
             'id' => $menu->id,
+        ]);
+        $this->assertDatabaseHas('operation_logs', [
+            'business_type' => 'menu',
+            'action' => 'delete',
+            'target_id' => (string) $menu->id,
         ]);
     }
 

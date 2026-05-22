@@ -24,6 +24,7 @@ class StoreRoleRequest extends FormRequest
             'sort' => 'nullable|integer',
             'status' => 'nullable|integer|in:0,1',
             'permission_ids' => 'nullable|array',
+            'permission_ids.*' => 'integer',
         ];
     }
 }

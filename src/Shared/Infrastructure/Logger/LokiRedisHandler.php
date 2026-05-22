@@ -20,10 +20,10 @@ class LokiRedisHandler extends AbstractProcessingHandler
     private $redis;
 
     /**
-     * @param int|string|Level $level The minimum logging level at which this handler will be triggered
-     * @param bool $bubble Whether the messages that are handled can bubble up the stack or not
-     * @param array $labels Static labels send to loki
-     * @param string|null $connection Redis connection name
+     * @param  int|string|Level  $level  The minimum logging level at which this handler will be triggered
+     * @param  bool  $bubble  Whether the messages that are handled can bubble up the stack or not
+     * @param  array  $labels  Static labels send to loki
+     * @param  string|null  $connection  Redis connection name
      */
     public function __construct(
         int|string|Level $level = Level::Debug,
@@ -48,10 +48,10 @@ class LokiRedisHandler extends AbstractProcessingHandler
                 [
                     'stream' => $labels,
                     'values' => [
-                        [$ts, $record->formatted]
-                    ]
-                ]
-            ]
+                        [$ts, $record->formatted],
+                    ],
+                ],
+            ],
         ];
 
         $this->redisPush($data);

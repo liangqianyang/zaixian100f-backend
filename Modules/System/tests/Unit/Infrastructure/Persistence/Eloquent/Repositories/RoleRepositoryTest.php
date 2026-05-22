@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Infrastructure\Persistence\Eloquent\Repositories;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\RoleRepository;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
 use Modules\System\Domain\Entities\Role;
+use Modules\System\Domain\ValueObjects\RoleId;
 use Modules\System\Domain\ValueObjects\Status;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
+use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\RoleRepository;
+use Shared\Domain\Exceptions\WarningException;
+use Tests\TestCase;
 
 class RoleRepositoryTest extends TestCase
 {
@@ -21,7 +23,7 @@ class RoleRepositoryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->repository = new RoleRepository();
+        $this->repository = new RoleRepository;
     }
 
     /**
@@ -119,6 +121,17 @@ class RoleRepositoryTest extends TestCase
             'id' => $model->id,
             'name' => '新角色名',
         ]);
+    }
+
+    public function test_save_existing_role_throws_when_model_missing(): void
+    {
+        $role = new Role('已丢失角色');
+        $role->setId(new RoleId(99999));
+
+        $this->expectException(WarningException::class);
+        $this->expectExceptionMessage('角色不存在，保存失败');
+
+        $this->repository->save($role);
     }
 
     /**

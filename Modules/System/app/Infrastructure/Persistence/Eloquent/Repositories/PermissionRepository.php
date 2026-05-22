@@ -5,50 +5,63 @@ declare(strict_types=1);
 namespace Modules\System\Infrastructure\Persistence\Eloquent\Repositories;
 
 use DateMalformedStringException;
+use DateTimeImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Modules\System\Domain\Entities\Permission;
 use Modules\System\Domain\Repositories\PermissionRepositoryInterface;
-use Modules\System\Domain\ValueObjects\PermissionId;
 use Modules\System\Domain\ValueObjects\MenuId;
+use Modules\System\Domain\ValueObjects\PermissionId;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
-use DateTimeImmutable;
+use Shared\Domain\Exceptions\BusinessException;
 
 /**
  * 权限仓储实现
  */
 class PermissionRepository implements PermissionRepositoryInterface
 {
+    private const string PATH_PERMISSION_CACHE_VERSION_KEY = 'system:permission:path_lookup:version';
+
+    private const string PATH_PERMISSION_CACHE_MISS = '__permission_not_found__';
+
+    private const int PATH_PERMISSION_CACHE_TTL_SECONDS = 3600;
+
     /**
      * 根据 ID 查找权限
      *
-     * @param int $id 权限 ID
-     * @return Permission|null
+     * @param  int  $id  权限 ID
+     *
      * @throws DateMalformedStringException
      */
     public function findById(int $id): ?Permission
     {
         $model = PermissionModel::find($id);
+
         return $model ? $this->toEntity($model) : null;
     }
 
     /**
      * 根据编码查找权限
      *
-     * @param string $code 权限编码
-     * @return Permission|null
+     * @param  string  $code  权限编码
+     *
      * @throws DateMalformedStringException
      */
     public function findByCode(string $code): ?Permission
     {
         $model = PermissionModel::where('code', $code)->first();
+
         return $model ? $this->toEntity($model) : null;
     }
 
     /**
      * 根据 ID 数组批量查找权限
      *
-     * @param array<int> $ids 权限 ID 数组
+     * @param  array<int>  $ids  权限 ID 数组
      * @return array<Permission>
+     *
      * @throws DateMalformedStringException
      */
     public function findByIds(array $ids): array
@@ -58,27 +71,29 @@ class PermissionRepository implements PermissionRepositoryInterface
         }
 
         $models = PermissionModel::whereIn('id', $ids)->orderBy('sort')->get();
-        return $models->map(fn($model) => $this->toEntity($model))->toArray();
+
+        return $models->map(fn ($model) => $this->toEntity($model))->toArray();
     }
 
     /**
      * 根据菜单 ID 查找权限列表
      *
-     * @param int $menuId 菜单 ID
+     * @param  int  $menuId  菜单 ID
      * @return array<Permission>
+     *
      * @throws DateMalformedStringException
      */
     public function findByMenuId(int $menuId): array
     {
         $models = PermissionModel::where('menu_id', $menuId)->orderBy('sort')->get();
-        return $models->map(fn($model) => $this->toEntity($model))->toArray();
+
+        return $models->map(fn ($model) => $this->toEntity($model))->toArray();
     }
 
     /**
      * 保存权限（新增或更新）
      *
-     * @param Permission $permission 权限实体
-     * @return Permission
+     * @param  Permission  $permission  权限实体
      */
     public function save(Permission $permission): Permission
     {
@@ -96,13 +111,17 @@ class PermissionRepository implements PermissionRepositoryInterface
 
         if ($permission->getId() !== null) {
             $model = PermissionModel::find($permission->getId()->getValue());
-            if ($model) {
-                $model->update($data);
+            if ($model === null) {
+                throw BusinessException::notFound('权限不存在，保存失败');
             }
+
+            $model->update($data);
         } else {
             $model = PermissionModel::create($data);
             $permission->setId(new PermissionId($model->id));
         }
+
+        $this->invalidatePathPermissionCacheAfterCommit();
 
         return $permission;
     }
@@ -110,8 +129,7 @@ class PermissionRepository implements PermissionRepositoryInterface
     /**
      * 批量保存权限
      *
-     * @param array<Permission> $permissions 权限实体数组
-     * @return void
+     * @param  array<Permission>  $permissions  权限实体数组
      */
     public function saveMany(array $permissions): void
     {
@@ -123,25 +141,31 @@ class PermissionRepository implements PermissionRepositoryInterface
     /**
      * 删除权限
      *
-     * @param int $id 权限 ID
-     * @return bool
+     * @param  int  $id  权限 ID
      */
     public function delete(int $id): bool
     {
         $model = PermissionModel::find($id);
         if ($model) {
             $model->roles()->detach();
-            return $model->delete();
+
+            $deleted = $model->delete();
+            if ($deleted) {
+                $this->invalidatePathPermissionCacheAfterCommit();
+            }
+
+            return $deleted;
         }
+
         return false;
     }
 
     /**
      * 分页查询权限列表
      *
-     * @param array<string, mixed> $filters 过滤条件
-     * @param int $page 页码
-     * @param int $perPage 每页数量
+     * @param  array<string, mixed>  $filters  过滤条件
+     * @param  int  $page  页码
+     * @param  int  $perPage  每页数量
      * @return array{data: array<Permission>, total: int}
      */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array
@@ -149,11 +173,11 @@ class PermissionRepository implements PermissionRepositoryInterface
         $query = PermissionModel::query();
 
         if (isset($filters['name'])) {
-            $query->where('name', 'like', '%' . $filters['name'] . '%');
+            $query->where('name', 'like', '%'.$filters['name'].'%');
         }
 
         if (isset($filters['code'])) {
-            $query->where('code', 'like', '%' . $filters['code'] . '%');
+            $query->where('code', 'like', '%'.$filters['code'].'%');
         }
 
         if (isset($filters['status'])) {
@@ -175,7 +199,7 @@ class PermissionRepository implements PermissionRepositoryInterface
             ->take($perPage)
             ->get();
 
-        $data = $models->map(fn($model) => $this->toEntity($model))->toArray();
+        $data = $models->map(fn ($model) => $this->toEntity($model))->toArray();
 
         return ['data' => $data, 'total' => $total];
     }
@@ -184,6 +208,7 @@ class PermissionRepository implements PermissionRepositoryInterface
      * 获取所有启用的权限
      *
      * @return array<Permission>
+     *
      * @throws DateMalformedStringException
      */
     public function findAllEnabled(): array
@@ -192,15 +217,36 @@ class PermissionRepository implements PermissionRepositoryInterface
             ->orderBy('sort')
             ->get();
 
-        return $models->map(fn($model) => $this->toEntity($model))->toArray();
+        return $models->map(fn ($model) => $this->toEntity($model))->toArray();
+    }
+
+    /**
+     * 根据权限编码列表查找启用权限
+     *
+     * @param  string[]  $codes
+     * @return array<Permission>
+     *
+     * @throws DateMalformedStringException
+     */
+    public function findEnabledByCodes(array $codes): array
+    {
+        if (empty($codes)) {
+            return [];
+        }
+
+        $models = PermissionModel::where('status', Status::ENABLED)
+            ->whereIn('code', array_values(array_unique($codes)))
+            ->orderBy('sort')
+            ->get();
+
+        return $models->map(fn ($model) => $this->toEntity($model))->toArray();
     }
 
     /**
      * 检查权限编码是否存在
      *
-     * @param string $code 权限编码
-     * @param int|null $excludeId 排除的权限 ID（用于更新时检查）
-     * @return bool
+     * @param  string  $code  权限编码
+     * @param  int|null  $excludeId  排除的权限 ID（用于更新时检查）
      */
     public function existsByCode(string $code, ?int $excludeId = null): bool
     {
@@ -208,32 +254,199 @@ class PermissionRepository implements PermissionRepositoryInterface
         if ($excludeId !== null) {
             $query->where('id', '!=', $excludeId);
         }
+
         return $query->exists();
     }
 
     /**
      * 根据路径和请求方法查找权限
      *
-     * @param string $path 路由路径
-     * @param string $method 请求方法（GET、POST 等）
-     * @return Permission|null
+     * @param  string  $path  路由路径
+     * @param  string  $method  请求方法（GET、POST 等）
+     *
      * @throws DateMalformedStringException
      */
     public function findByPathAndMethod(string $path, string $method): ?Permission
     {
-        $model = PermissionModel::where('path', $path)
-            ->where('method', strtoupper($method))
-            ->where('status', Status::ENABLED)
-            ->first();
+        $method = $this->normalizeHttpMethod($method);
+        $cacheKey = $this->pathPermissionCacheKey($path, $method);
+
+        $cached = Cache::remember(
+            $cacheKey,
+            self::PATH_PERMISSION_CACHE_TTL_SECONDS,
+            fn (): Permission|string => $this->findByPathAndMethodFromDatabase($path, $method)
+                ?? self::PATH_PERMISSION_CACHE_MISS
+        );
+
+        return $cached instanceof Permission ? $cached : null;
+    }
+
+    /**
+     * @throws DateMalformedStringException
+     */
+    private function findByPathAndMethodFromDatabase(string $path, string $method): ?Permission
+    {
+        $query = PermissionModel::where('status', Status::ENABLED)
+            ->where('path', $path);
+        $this->applyMethodFilter($query, $method);
+
+        $model = $query->first();
+        if ($model !== null) {
+            return $this->toEntity($model);
+        }
+
+        $query = PermissionModel::where('status', Status::ENABLED)
+            ->where('path', '!=', '');
+        $this->applyMethodFilter($query, $method);
+        $this->applyPathSegmentFilter($query, $path);
+
+        $models = $query
+            ->get();
+
+        $model = $models->first(function (PermissionModel $model) use ($path, $method): bool {
+            $methods = array_map(
+                fn (string $configuredMethod): string => $this->normalizeHttpMethod($configuredMethod),
+                array_filter(array_map('trim', explode('|', $model->method)))
+            );
+
+            $methodMatches = in_array('*', $methods, true) || in_array($method, $methods, true);
+
+            return $methodMatches && $this->pathMatches($model->path, $path);
+        });
 
         return $model ? $this->toEntity($model) : null;
+    }
+
+    private function pathPermissionCacheKey(string $path, string $method): string
+    {
+        return sprintf(
+            'system:permission:path_lookup:%s:%s:%s',
+            $this->pathPermissionCacheVersion(),
+            $method,
+            sha1($path)
+        );
+    }
+
+    private function pathPermissionCacheVersion(): string
+    {
+        $version = Cache::get(self::PATH_PERMISSION_CACHE_VERSION_KEY);
+        if (is_string($version) && $version !== '') {
+            return $version;
+        }
+
+        $version = '1';
+        Cache::forever(self::PATH_PERMISSION_CACHE_VERSION_KEY, $version);
+
+        return $version;
+    }
+
+    private function invalidatePathPermissionCache(): void
+    {
+        Cache::forever(self::PATH_PERMISSION_CACHE_VERSION_KEY, (string) microtime(true));
+    }
+
+    private function invalidatePathPermissionCacheAfterCommit(): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::afterCommit(fn () => $this->invalidatePathPermissionCache());
+
+            return;
+        }
+
+        $this->invalidatePathPermissionCache();
+    }
+
+    private function applyPathSegmentFilter(Builder $query, string $path): void
+    {
+        $segmentCount = $this->pathSegmentCount($path);
+        if ($segmentCount === 0) {
+            $query->whereRaw("TRIM(BOTH '/' FROM path) = ''");
+
+            return;
+        }
+
+        $trimmedPath = "TRIM(BOTH '/' FROM path)";
+        $query->whereRaw(
+            "((LENGTH({$trimmedPath}) - LENGTH(REPLACE({$trimmedPath}, '/', ''))) + 1) = ?",
+            [$segmentCount]
+        );
+    }
+
+    private function pathSegmentCount(string $path): int
+    {
+        $trimmedPath = trim($path, '/');
+
+        return $trimmedPath === '' ? 0 : count(explode('/', $trimmedPath));
+    }
+
+    private function applyMethodFilter(Builder $query, string $method): void
+    {
+        $methodCandidates = $this->methodCandidates($method);
+
+        $query->where(function ($query) use ($methodCandidates): void {
+            $query->where('method', '*');
+
+            foreach ($methodCandidates as $candidate) {
+                $query->orWhere('method', $candidate)
+                    ->orWhere('method', 'like', $candidate.'|%')
+                    ->orWhere('method', 'like', '%|'.$candidate)
+                    ->orWhere('method', 'like', '%|'.$candidate.'|%');
+            }
+        });
+    }
+
+    /**
+     * @return string[]
+     */
+    private function methodCandidates(string $method): array
+    {
+        return match ($method) {
+            'GET' => ['GET', 'HEAD'],
+            'PUT' => ['PUT', 'PATCH'],
+            default => [$method],
+        };
+    }
+
+    private function pathMatches(string $configuredPath, string $requestPath): bool
+    {
+        $configuredSegments = explode('/', trim($configuredPath, '/'));
+        $requestSegments = explode('/', trim($requestPath, '/'));
+
+        if (count($configuredSegments) !== count($requestSegments)) {
+            return false;
+        }
+
+        foreach ($configuredSegments as $index => $configuredSegment) {
+            $requestSegment = $requestSegments[$index];
+            if ($configuredSegment === '*' || $this->isRouteParameter($configuredSegment) || $this->isRouteParameter($requestSegment)) {
+                continue;
+            }
+
+            if ($configuredSegment !== $requestSegment) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function isRouteParameter(string $segment): bool
+    {
+        return str_starts_with($segment, '{') && str_ends_with($segment, '}');
+    }
+
+    private function normalizeHttpMethod(string $method): string
+    {
+        return match (strtoupper(trim($method))) {
+            'HEAD' => 'GET',
+            'PATCH' => 'PUT',
+            default => strtoupper(trim($method)),
+        };
     }
 
     /**
      * 将 Model 转换为 Entity
      *
-     * @param PermissionModel $model
-     * @return Permission
      * @throws DateMalformedStringException
      */
     private function toEntity(PermissionModel $model): Permission

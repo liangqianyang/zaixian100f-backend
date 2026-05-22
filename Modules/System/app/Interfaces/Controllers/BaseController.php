@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Modules\System\Interfaces\Controllers;
 
-use Shared\Domain\Exceptions\ErrorCodeInterface;
-use Shared\Domain\Exceptions\WarningException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
+use InvalidArgumentException;
+use Shared\Domain\Exceptions\ErrorCode\ErrorCodeRegistry;
+use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
+use Shared\Domain\Exceptions\ErrorCodeInterface;
+use Shared\Domain\Exceptions\WarningException;
 
 /**
  * 基础控制器
@@ -16,10 +19,6 @@ abstract class BaseController extends Controller
 {
     /**
      * 成功响应
-     *
-     * @param mixed $data
-     * @param string $message
-     * @return JsonResponse
      */
     protected function success(mixed $data = null, string $message = '操作成功'): JsonResponse
     {
@@ -33,32 +32,22 @@ abstract class BaseController extends Controller
     /**
      * 错误响应
      *
-     * @param ErrorCodeInterface|int|string $code 错误码枚举或整数错误码
-     * @param string|null $message 错误消息
-     * @param mixed $data 附加数据
-     * @param int $httpStatus HTTP 状态码
-     * @return JsonResponse
+     * @param  ErrorCodeInterface  $code  错误码枚举
+     * @param  string|null  $message  错误消息
+     * @param  mixed  $data  附加数据
+     * @param  int  $httpStatus  HTTP 状态码
      */
     protected function error(
-        ErrorCodeInterface|int|string $code = 100004,
-        ?string                       $message = null,
-        mixed                         $data = null,
-        int                           $httpStatus = 400
-    ): JsonResponse
-    {
-        // 兼容旧版调用方式: error('消息')
-        if (is_string($code)) {
-            $message = $code;
-            $code = 100004;
-        }
+        ErrorCodeInterface $code = SystemErrorCode::OPERATION_FAILED,
+        ?string $message = null,
+        mixed $data = null,
+        int $httpStatus = 400
+    ): JsonResponse {
+        ErrorCodeRegistry::assertRegistered($code);
 
-        if ($code instanceof ErrorCodeInterface) {
-            $businessCode = $code->getCode();
-            $message = $message ?? $code->getMessage();
-        } else {
-            $businessCode = $code;
-            $message = $message ?? '操作失败';
-        }
+        $businessCode = $code->getCode();
+        $message = $message ?? $code->getMessage();
+        $httpStatus = ErrorCodeRegistry::httpStatusFor($code, $httpStatus);
 
         return response()->json([
             'code' => $businessCode,
@@ -67,31 +56,49 @@ abstract class BaseController extends Controller
         ], $httpStatus);
     }
 
+    protected function invalidArgumentError(InvalidArgumentException $exception): JsonResponse
+    {
+        $message = $exception->getMessage();
+
+        return $this->error($this->errorCodeForInvalidArgument($message), $message);
+    }
+
+    private function errorCodeForInvalidArgument(string $message): ErrorCodeInterface
+    {
+        if (str_contains($message, '不存在')) {
+            return SystemErrorCode::DATA_NOT_FOUND;
+        }
+
+        if (str_contains($message, '已存在')) {
+            return SystemErrorCode::DATA_ALREADY_EXISTS;
+        }
+
+        if (str_contains($message, '失败') || str_contains($message, '无法')) {
+            return SystemErrorCode::OPERATION_FAILED;
+        }
+
+        return SystemErrorCode::PARAM_INVALID;
+    }
+
     /**
      * 抛出业务异常
      *
-     * @param ErrorCodeInterface|int $code 错误码枚举或整数错误码
-     * @param string|null $message 错误消息
-     * @param mixed $data 附加数据
+     * @param  ErrorCodeInterface  $code  错误码枚举
+     * @param  string|null  $message  错误消息
+     * @param  mixed  $data  附加数据
+     *
      * @throws WarningException
      */
     protected function fail(
-        ErrorCodeInterface|int $code,
-        ?string                $message = null,
-        mixed                  $data = null
-    )
-    {
+        ErrorCodeInterface $code,
+        ?string $message = null,
+        mixed $data = null
+    ) {
         throw new WarningException($code, $message, $data);
     }
 
     /**
      * 分页响应
-     *
-     * @param array $data
-     * @param int $total
-     * @param int $page
-     * @param int $perPage
-     * @return JsonResponse
      */
     protected function paginate(array $data, int $total, int $page = 1, int $perPage = 15): JsonResponse
     {

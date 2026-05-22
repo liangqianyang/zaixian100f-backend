@@ -19,13 +19,13 @@ class UpdatePermissionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'nullable|string|max:50',
-            'code' => 'nullable|string|max:100',
+            'name' => 'sometimes|required|string|max:50',
+            'code' => 'sometimes|required|string|max:100',
             'menu_id' => 'nullable|integer',
             'description' => 'nullable|string|max:200',
             'type' => 'nullable|integer|in:1,2',
-            'path' => 'nullable|string|max:200',
-            'method' => 'nullable|string|max:10',
+            'path' => 'nullable|string|max:255',
+            'method' => 'nullable|string|max:20',
             'sort' => 'nullable|integer',
             'status' => 'nullable|integer|in:0,1',
         ];

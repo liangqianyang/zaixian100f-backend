@@ -24,7 +24,7 @@ interface PermissionRepositoryInterface
     /**
      * 根据ID列表查找权限
      *
-     * @param array<int> $ids
+     * @param  array<int>  $ids
      * @return Permission[]
      */
     public function findByIds(array $ids): array;
@@ -44,7 +44,7 @@ interface PermissionRepositoryInterface
     /**
      * 批量保存权限
      *
-     * @param Permission[] $permissions
+     * @param  Permission[]  $permissions
      */
     public function saveMany(array $permissions): void;
 
@@ -56,7 +56,7 @@ interface PermissionRepositoryInterface
     /**
      * 分页查询权限列表
      *
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return array{data: Permission[], total: int}
      */
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array;
@@ -67,6 +67,14 @@ interface PermissionRepositoryInterface
      * @return Permission[]
      */
     public function findAllEnabled(): array;
+
+    /**
+     * 根据权限编码列表查找启用权限
+     *
+     * @param  string[]  $codes
+     * @return Permission[]
+     */
+    public function findEnabledByCodes(array $codes): array;
 
     /**
      * 检查权限编码是否存在

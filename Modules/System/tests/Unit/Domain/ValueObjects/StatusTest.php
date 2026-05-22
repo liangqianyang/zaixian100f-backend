@@ -91,7 +91,7 @@ class StatusTest extends TestCase
     /**
      * 测试：__toString 方法返回状态值字符串
      */
-    public function test_toString_returns_string_value(): void
+    public function test_to_string_returns_string_value(): void
     {
         $enabled = Status::enabled();
         $disabled = Status::disabled();

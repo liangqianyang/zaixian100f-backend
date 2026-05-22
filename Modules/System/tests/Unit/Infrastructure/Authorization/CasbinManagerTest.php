@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Infrastructure\Authorization;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\System\Infrastructure\Authorization\CasbinManager;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\CasbinRuleModel;
+use Tests\TestCase;
 
 class CasbinManagerTest extends TestCase
 {
@@ -18,7 +17,7 @@ class CasbinManagerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->manager = new CasbinManager();
+        $this->manager = new CasbinManager;
     }
 
     /**

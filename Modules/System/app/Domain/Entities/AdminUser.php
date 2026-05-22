@@ -4,27 +4,39 @@ declare(strict_types=1);
 
 namespace Modules\System\Domain\Entities;
 
-use Modules\System\Domain\ValueObjects\UserId;
-use Modules\System\Domain\ValueObjects\Email;
-use Modules\System\Domain\ValueObjects\Phone;
-use Modules\System\Domain\ValueObjects\Password;
-use Modules\System\Domain\ValueObjects\Status;
 use DateTimeImmutable;
+use Modules\System\Domain\Contracts\PasswordHasherInterface;
+use Modules\System\Domain\ValueObjects\Email;
+use Modules\System\Domain\ValueObjects\Password;
+use Modules\System\Domain\ValueObjects\Phone;
+use Modules\System\Domain\ValueObjects\Status;
+use Modules\System\Domain\ValueObjects\UserId;
+use Shared\Domain\OperationLogs\BusinessDomain;
+use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
 
 /**
  * 后台用户实体
  */
-class AdminUser
+class AdminUser implements OperationLogSubjectInterface
 {
     private ?UserId $id = null;
+
     private string $username;
+
     private Password $password;
+
     private string $realname;
+
     private Email $email;
+
     private Phone $phone;
+
     private string $avatar;
+
     private Status $status;
+
     private ?DateTimeImmutable $createdAt = null;
+
     private ?DateTimeImmutable $updatedAt = null;
 
     /** @var array<int> 角色ID列表 */
@@ -39,6 +51,8 @@ class AdminUser
         string $avatar = '',
         ?Status $status = null
     ) {
+        $this->assertNotBlank($username, '用户名');
+
         $this->username = $username;
         $this->password = $password;
         $this->realname = $realname;
@@ -55,6 +69,10 @@ class AdminUser
 
     public function setId(UserId $id): void
     {
+        if ($this->id !== null) {
+            throw new \LogicException('用户ID不能重复设置');
+        }
+
         $this->id = $id;
     }
 
@@ -162,7 +180,7 @@ class AdminUser
     }
 
     /**
-     * @param array<int> $roleIds
+     * @param  array<int>  $roleIds
      */
     public function setRoleIds(array $roleIds): void
     {
@@ -172,8 +190,61 @@ class AdminUser
     /**
      * 验证密码
      */
-    public function verifyPassword(string $plainPassword): bool
+    public function verifyPassword(string $plainPassword, PasswordHasherInterface $passwordHasher): bool
     {
-        return $this->password->verify($plainPassword);
+        return $this->password->verify($plainPassword, $passwordHasher);
+    }
+
+    public function operationLogBusinessDomain(): BusinessDomain
+    {
+        return BusinessDomain::SYSTEM;
+    }
+
+    public function operationLogBusinessType(): string
+    {
+        return 'admin_user';
+    }
+
+    public function operationLogTargetType(): string
+    {
+        return 'admin_user';
+    }
+
+    public function operationLogTargetLabel(): string
+    {
+        return '后台用户';
+    }
+
+    public function operationLogTargetId(): ?string
+    {
+        return $this->id === null ? null : (string) $this->id->getValue();
+    }
+
+    public function operationLogTargetName(): string
+    {
+        return $this->username;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function operationLogValues(): array
+    {
+        return [
+            'username' => $this->username,
+            'realname' => $this->realname,
+            'email' => $this->email->getValue(),
+            'phone' => $this->phone->getValue(),
+            'avatar' => $this->avatar,
+            'status' => $this->status->getValue(),
+            'role_ids' => $this->roleIds,
+        ];
+    }
+
+    private function assertNotBlank(string $value, string $field): void
+    {
+        if (trim($value) === '') {
+            throw new \InvalidArgumentException($field.'不能为空');
+        }
     }
 }

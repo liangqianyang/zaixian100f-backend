@@ -4,24 +4,30 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Application\Services;
 
-use Tests\TestCase;
-use PHPUnit\Framework\MockObject\MockObject;
+use Modules\System\Application\Commands\CreateMenuCommand;
+use Modules\System\Application\Commands\UpdateMenuCommand;
 use Modules\System\Application\Services\MenuService;
 use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\Repositories\MenuRepositoryInterface;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
+use Modules\System\Tests\Support\FakeTransactionManager;
+use PHPUnit\Framework\MockObject\MockObject;
+use Shared\Domain\Exceptions\ErrorException;
+use Shared\Domain\Exceptions\WarningException;
+use Tests\TestCase;
 
 class MenuServiceTest extends TestCase
 {
     private MenuService $service;
+
     private MenuRepositoryInterface&MockObject $repository;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->repository = $this->createMock(MenuRepositoryInterface::class);
-        $this->service = new MenuService($this->repository);
+        $this->service = new MenuService($this->repository, new FakeTransactionManager);
     }
 
     /**
@@ -43,7 +49,7 @@ class MenuServiceTest extends TestCase
             return $menu;
         });
 
-        $result = $this->service->create($data);
+        $result = $this->service->create(CreateMenuCommand::fromArray($data));
 
         $this->assertInstanceOf(Menu::class, $result);
         $this->assertEquals('system_user', $result->getCode());
@@ -57,13 +63,13 @@ class MenuServiceTest extends TestCase
     {
         $this->repository->method('existsByCode')->willReturn(true);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(WarningException::class);
         $this->expectExceptionMessage('菜单编码已存在');
 
-        $this->service->create([
+        $this->service->create(CreateMenuCommand::fromArray([
             'code' => 'existing_code',
             'name' => '测试菜单',
-        ]);
+        ]));
     }
 
     /**
@@ -102,11 +108,11 @@ class MenuServiceTest extends TestCase
             return $menu;
         });
 
-        $result = $this->service->update(1, [
+        $result = $this->service->update(1, UpdateMenuCommand::fromArray([
             'name' => '新菜单名',
             'code' => 'new_code',
             'path' => '/new',
-        ]);
+        ]));
 
         $this->assertEquals('新菜单名', $result->getName());
         $this->assertEquals('new_code', $result->getCode());
@@ -120,10 +126,10 @@ class MenuServiceTest extends TestCase
     {
         $this->repository->method('findById')->willReturn(null);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(WarningException::class);
         $this->expectExceptionMessage('菜单不存在');
 
-        $this->service->update(999, ['name' => '测试']);
+        $this->service->update(999, UpdateMenuCommand::fromArray(['name' => '测试']));
     }
 
     /**
@@ -159,10 +165,10 @@ class MenuServiceTest extends TestCase
         $this->repository->method('findById')->willReturn($existingMenu);
         $this->repository->method('existsByCode')->willReturn(true);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(WarningException::class);
         $this->expectExceptionMessage('菜单编码已存在');
 
-        $this->service->update(1, ['code' => 'duplicate_code']);
+        $this->service->update(1, UpdateMenuCommand::fromArray(['code' => 'duplicate_code']));
     }
 
     /**
@@ -185,7 +191,7 @@ class MenuServiceTest extends TestCase
     {
         $this->repository->method('hasChildren')->willReturn(true);
 
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(ErrorException::class);
         $this->expectExceptionMessage('该菜单下有子菜单，无法删除');
 
         $this->service->delete(1);

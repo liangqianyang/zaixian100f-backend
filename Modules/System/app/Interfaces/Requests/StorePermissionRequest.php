@@ -24,8 +24,8 @@ class StorePermissionRequest extends FormRequest
             'menu_id' => 'nullable|integer',
             'description' => 'nullable|string|max:200',
             'type' => 'nullable|integer|in:1,2',
-            'path' => 'nullable|string|max:200',
-            'method' => 'nullable|string|max:10',
+            'path' => 'nullable|string|max:255',
+            'method' => 'nullable|string|max:20',
             'sort' => 'nullable|integer',
             'status' => 'nullable|integer|in:0,1',
         ];

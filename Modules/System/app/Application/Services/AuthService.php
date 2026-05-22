@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace Modules\System\Application\Services;
 
-use Modules\System\Domain\Entities\AdminUser;
-use Modules\System\Domain\Entities\Menu;
+use Modules\System\Application\DTOs\AdminUserProfile;
+use Modules\System\Application\DTOs\CurrentUserResult;
+use Modules\System\Application\DTOs\LoginResult;
+use Modules\System\Application\Ports\Outbound\TokenServiceInterface;
+use Modules\System\Domain\Contracts\PasswordHasherInterface;
 use Modules\System\Domain\Repositories\AdminUserRepositoryInterface;
-use Modules\System\Domain\Services\AuthorizationService;
-use Modules\System\Domain\ValueObjects\Password;
-use Modules\System\Domain\ValueObjects\Email;
-use Modules\System\Domain\ValueObjects\Phone;
-use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
-use Tymon\JWTAuth\Facades\JWTAuth;
+use Psr\Log\LoggerInterface;
 
 /**
  * 认证应用服务
@@ -21,47 +19,38 @@ readonly class AuthService
 {
     public function __construct(
         private AdminUserRepositoryInterface $adminUserRepository,
-        private AuthorizationService         $authorizationService
-    ) {
-    }
+        private AuthorizationService $authorizationService,
+        private TokenServiceInterface $tokenService,
+        private PasswordHasherInterface $passwordHasher,
+        private LoggerInterface $logger
+    ) {}
 
     /**
      * 登录
-     *
-     * @return array{token: string, user: array<string, mixed>, menus: array<mixed>, permissions: array<string>}|null
      */
-    public function login(string $username, string $password): ?array
+    public function login(string $username, string $password): ?LoginResult
     {
         $user = $this->adminUserRepository->findByUsername($username);
 
-        if ($user === null || !$user->isEnabled()) {
+        if ($user === null || ! $user->isEnabled()) {
             return null;
         }
 
-        if (!$user->verifyPassword($password)) {
+        if (! $user->verifyPassword($password, $this->passwordHasher)) {
             return null;
         }
 
-        $userId = $user->getId()?->getValue();
-        if ($userId === null) {
+        $profile = AdminUserProfile::fromEntity($user);
+        if ($profile === null) {
             return null;
         }
 
-        // 生成 JWT Token
-        $model = AdminUserModel::find($userId);
-        $token = JWTAuth::fromUser($model);
+        $token = $this->tokenService->issueForUserId($profile->id);
+        if ($token === null) {
+            return null;
+        }
 
-        return [
-            'token' => $token,
-            'user' => [
-                'id' => $userId,
-                'username' => $user->getUsername(),
-                'realname' => $user->getRealname(),
-                'email' => $user->getEmail()->getValue(),
-                'phone' => $user->getPhone()->getValue(),
-                'avatar' => $user->getAvatar(),
-            ],
-        ];
+        return new LoginResult($token, $profile);
     }
 
     /**
@@ -69,11 +58,7 @@ readonly class AuthService
      */
     public function refreshToken(): ?string
     {
-        try {
-            return JWTAuth::refresh();
-        } catch (\Exception $e) {
-            return null;
-        }
+        return $this->tokenService->refresh();
     }
 
     /**
@@ -81,92 +66,40 @@ readonly class AuthService
      */
     public function logout(): void
     {
-        JWTAuth::invalidate(JWTAuth::getToken());
+        $this->tokenService->invalidateCurrent();
     }
 
     /**
      * 获取当前用户信息
-     *
-     * @return array<string, mixed>|null
      */
-    public function getCurrentUser(): ?array
+    public function getCurrentUser(): ?CurrentUserResult
     {
         try {
-            $model = JWTAuth::parseToken()->authenticate();
-            if (!$model) {
+            $currentUserId = $this->tokenService->authenticateCurrentUserId();
+            if ($currentUserId === null) {
                 return null;
             }
 
-            $user = $this->adminUserRepository->findById($model->id);
+            $user = $this->adminUserRepository->findById($currentUserId);
             if ($user === null) {
                 return null;
             }
 
-            $userId = $user->getId()?->getValue();
-            $menus = $this->authorizationService->getUserMenuTree($userId);
-            $permissions = $this->authorizationService->getUserButtonPermissions($userId);
+            $profile = AdminUserProfile::fromEntity($user);
+            if ($profile === null) {
+                return null;
+            }
 
-            return [
-                'user' => [
-                    'id' => $userId,
-                    'username' => $user->getUsername(),
-                    'realname' => $user->getRealname(),
-                    'email' => $user->getEmail()->getValue(),
-                    'phone' => $user->getPhone()->getValue(),
-                    'avatar' => $user->getAvatar(),
-                ],
-                'menus' => $this->formatMenuTree($menus),
-                'permissions' => $permissions,
-            ];
-        } catch (\Exception $e) {
+            $menus = $this->authorizationService->getUserMenuTree($profile->id);
+            $permissions = $this->authorizationService->getUserButtonPermissions($profile->id);
+
+            return new CurrentUserResult($profile, $menus, $permissions);
+        } catch (\Throwable $e) {
+            $this->logger->warning('获取当前用户信息失败', [
+                'exception' => $e,
+            ]);
+
             return null;
         }
-    }
-
-    /**
-     * 格式化菜单树
-     *
-     * @param Menu[] $menus
-     * @return array<array<string, mixed>>
-     */
-    private function formatMenuTree(array $menus): array
-    {
-        $result = [];
-        foreach ($menus as $menu) {
-            $item = [
-                'id' => $menu->getId()?->getValue(),
-                'code' => $menu->getCode(),
-                'name' => $menu->getName(),
-                'type' => $menu->getType(),
-                // 路由相关
-                'route_name' => $menu->getRouteName(),
-                'path' => $menu->getPath(),
-                'component' => $menu->getComponent(),
-                'redirect' => $menu->getRedirect(),
-                // 图标
-                'icon' => $menu->getIcon(),
-                'right_icon' => $menu->getRightIcon(),
-                // 动画
-                'enter_transition' => $menu->getEnterTransition(),
-                'leave_transition' => $menu->getLeaveTransition(),
-                // 菜单激活
-                'active_menu' => $menu->getActiveMenu(),
-                // 显示控制
-                'is_show' => $menu->getIsShow(),
-                'show_parent' => $menu->getShowParent(),
-                'is_cache' => $menu->getIsCache(),
-                'is_tab' => $menu->getIsTab(),
-                'is_affix' => $menu->getIsAffix(),
-                // iframe
-                'iframe_url' => $menu->getIframeUrl(),
-                'iframe_loading' => $menu->getIframeLoading(),
-                // 排序
-                'sort' => $menu->getSort(),
-                // 子菜单
-                'children' => $this->formatMenuTree($menu->getChildren()),
-            ];
-            $result[] = $item;
-        }
-        return $result;
     }
 }

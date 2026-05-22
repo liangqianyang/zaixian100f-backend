@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\System\Tests\Unit\Interfaces\Middleware;
 
-use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
-use Modules\System\Interfaces\Middleware\JwtAuthMiddleware;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
+use Modules\System\Interfaces\Middleware\JwtAuthMiddleware;
+use Shared\Domain\Exceptions\ErrorCode\AuthErrorCode;
+use Tests\TestCase;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
 class JwtAuthMiddlewareTest extends TestCase
@@ -20,7 +21,7 @@ class JwtAuthMiddlewareTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->middleware = new JwtAuthMiddleware();
+        $this->middleware = new JwtAuthMiddleware;
     }
 
     /**
@@ -29,8 +30,9 @@ class JwtAuthMiddlewareTest extends TestCase
     private function createRequestWithToken(string $uri, string $method, string $token): Request
     {
         $request = Request::create($uri, $method);
-        $request->headers->set('Authorization', 'Bearer ' . $token);
+        $request->headers->set('Authorization', 'Bearer '.$token);
         $this->app->instance('request', $request);
+
         return $request;
     }
 
@@ -71,7 +73,8 @@ class JwtAuthMiddlewareTest extends TestCase
 
         $this->assertEquals(401, $response->getStatusCode());
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals('无效的Token', $content['message']);
+        $this->assertEquals(AuthErrorCode::TOKEN_INVALID->getCode(), $content['code']);
+        $this->assertEquals(AuthErrorCode::TOKEN_INVALID->getMessage(), $content['message']);
     }
 
     /**
@@ -114,6 +117,7 @@ class JwtAuthMiddlewareTest extends TestCase
 
         $this->assertEquals(401, $response->getStatusCode());
         $content = json_decode($response->getContent(), true);
-        $this->assertEquals('用户不存在', $content['message']);
+        $this->assertEquals(AuthErrorCode::ACCOUNT_NOT_FOUND->getCode(), $content['code']);
+        $this->assertEquals(AuthErrorCode::ACCOUNT_NOT_FOUND->getMessage(), $content['message']);
     }
 }
