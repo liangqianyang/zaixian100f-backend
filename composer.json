@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.3",
         "casbin/casbin": "^3.0",
+        "dedoc/scramble": "^0.13.7",
         "laravel/framework": "^11.45",
         "laravel/tinker": "^2.9",
         "nwidart/laravel-modules": "*",
@@ -88,5 +89,10 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "repositories": [{
+        "name": "packagist",
+        "type": "composer",
+        "url": "https://mirrors.aliyun.com/composer/"
+    }]
 }

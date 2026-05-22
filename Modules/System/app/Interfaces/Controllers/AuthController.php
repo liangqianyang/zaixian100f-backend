@@ -26,6 +26,8 @@ class AuthController extends BaseController
 
     /**
      * 用户登录
+     *
+     * @unauthenticated
      */
     public function login(LoginRequest $request): JsonResponse
     {

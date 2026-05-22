@@ -21,7 +21,8 @@
 第 3 部分：权限系统流程，20 分钟
 第 4 部分：全局错误码和操作日志，20 分钟
 第 5 部分：新功能开发演示，30 分钟
-第 6 部分：练习和代码评审清单，20 分钟
+第 6 部分：API 接口文档规范，15 分钟
+第 7 部分：练习和代码评审清单，20 分钟
 ```
 
 总时长约 2 小时。
@@ -1460,6 +1461,89 @@ HTTP/CLI 入口      -> Interfaces/*
 8. 新权限是否运行过 permission:scan？
 9. Casbin 策略是否同步？
 10. 单元测试是否覆盖核心服务？
+```
+
+## API 接口文档
+
+项目使用 Scramble 自动生成接口文档，前端对接时访问：
+
+```text
+文档页面：http://你的域名/docs/api
+OpenAPI JSON：http://你的域名/docs/api.json
+```
+
+### 认证
+
+文档页面右上角有 Authorize 按钮，输入 JWT Token 后即可在页面内测试所有接口。
+
+### 开发新接口时的文档规范
+
+Scramble 会自动从代码推断文档，但以下两处需要手动补充中文说明：
+
+**1. FormRequest 加 `attributes()` 方法**
+
+每个 FormRequest 里加字段中文映射，请求参数文档会自动显示中文：
+
+```php
+class StoreCourseRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:100'],
+            'category_id' => ['required', 'integer'],
+            'description' => ['nullable', 'string'],
+            'status' => ['nullable', 'integer', 'in:0,1'],
+        ];
+    }
+
+    public function attributes(): array
+    {
+        return [
+            'title' => '课程标题',
+            'category_id' => '分类ID',
+            'description' => '课程描述',
+            'status' => '状态',
+        ];
+    }
+}
+```
+
+**2. 无 FormRequest 的查询参数用 `@queryParam` 注解**
+
+`index` 等列表接口通常没有 FormRequest，在 Controller 方法上加注解：
+
+```php
+/**
+ * @queryParam keyword string 搜索关键词
+ * @queryParam status int 状态：0-禁用，1-启用
+ * @queryParam page int 页码，默认1
+ * @queryParam per_page int 每页条数，默认15
+ */
+public function index(Request $request): JsonResponse
+```
+
+**3. 无需登录的接口加 `@unauthenticated`**
+
+```php
+/**
+ * @unauthenticated
+ */
+public function login(LoginRequest $request): JsonResponse
+```
+
+### 不需要额外操作的
+
+- **store/update 的请求参数**：自动从 FormRequest rules 读取
+- **响应结构**：自动从 Resource `toArray()` 读取
+- **新接口自动出现**：Scramble 扫描路由，新增接口无需配置
+
+### 文档评审检查
+
+```text
+1. FormRequest 是否有 attributes()？
+2. index 的查询参数是否有 @queryParam 注解？
+3. 公开接口是否有 @unauthenticated？
 ```
 
 ## Git 提交门禁
