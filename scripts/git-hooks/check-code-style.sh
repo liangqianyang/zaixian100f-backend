@@ -5,6 +5,17 @@ set -eu
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
+# 从 .env 文件注入 Docker 容器配置（仅当环境变量未设置时）
+if [ -f .env ]; then
+    while IFS='=' read -r key value; do
+        case "$key" in
+            PHP_CONTAINER|DOCKER_WORKDIR)
+                eval "export ${key}=\${${key}:-\${value}}"
+                ;;
+        esac
+    done < .env
+fi
+
 docker_context=""
 php_container=""
 docker_workdir=""
