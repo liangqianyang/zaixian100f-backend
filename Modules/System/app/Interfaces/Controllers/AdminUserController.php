@@ -12,9 +12,7 @@ use Modules\System\Application\Services\AdminUserService;
 use Modules\System\Interfaces\Requests\StoreAdminUserRequest;
 use Modules\System\Interfaces\Requests\UpdateAdminUserRequest;
 use Modules\System\Interfaces\Resources\Admin\AdminUserResource;
-use Shared\Application\Services\OperationLogService;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
-use Shared\Domain\OperationLogs\OperationAction;
 use Shared\Interfaces\Attributes\Permission;
 use Shared\Interfaces\Controllers\Concerns\ResolvesRequestActorInfo;
 
@@ -26,8 +24,7 @@ class AdminUserController extends BaseController
     use ResolvesRequestActorInfo;
 
     public function __construct(
-        private readonly AdminUserService $adminUserService,
-        private readonly OperationLogService $operationLogService
+        private readonly AdminUserService $adminUserService
     ) {}
 
     /**
@@ -71,19 +68,12 @@ class AdminUserController extends BaseController
     #[Permission(code: 'system:admin_user:create', name: '创建用户', menuCode: 'system:user')]
     public function store(StoreAdminUserRequest $request): JsonResponse
     {
-        try {
-            $user = $this->adminUserService->create(CreateAdminUserCommand::fromArray($request->validated()));
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::CREATE,
-                null,
-                $user,
-                $this->requestActorInfo($request)
-            );
+        $user = $this->adminUserService->create(
+            CreateAdminUserCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
 
-            return $this->success(new AdminUserResource($user), '创建成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(new AdminUserResource($user), '创建成功');
     }
 
     /**
@@ -92,24 +82,13 @@ class AdminUserController extends BaseController
     #[Permission(code: 'system:admin_user:update', name: '更新用户', menuCode: 'system:user')]
     public function update(UpdateAdminUserRequest $request, int $id): JsonResponse
     {
-        $before = $this->adminUserService->findById($id);
-        if ($before === null) {
-            return $this->error(SystemErrorCode::DATA_NOT_FOUND, '用户不存在', httpStatus: 404);
-        }
+        $user = $this->adminUserService->update(
+            $id,
+            UpdateAdminUserCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
 
-        try {
-            $user = $this->adminUserService->update($id, UpdateAdminUserCommand::fromArray($request->validated()));
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::UPDATE,
-                $before,
-                $user,
-                $this->requestActorInfo($request)
-            );
-
-            return $this->success(new AdminUserResource($user), '更新成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(new AdminUserResource($user), '更新成功');
     }
 
     /**
@@ -118,20 +97,10 @@ class AdminUserController extends BaseController
     #[Permission(code: 'system:admin_user:delete', name: '删除用户', menuCode: 'system:user')]
     public function destroy(Request $request, int $id): JsonResponse
     {
-        $before = $this->adminUserService->findById($id);
-        $result = $this->adminUserService->delete($id);
+        $result = $this->adminUserService->delete($id, $this->requestActorInfo($request));
 
         if (! $result) {
             return $this->error(SystemErrorCode::OPERATION_FAILED, '删除失败');
-        }
-
-        if ($before !== null) {
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::DELETE,
-                $before,
-                null,
-                $this->requestActorInfo($request)
-            );
         }
 
         return $this->success(null, '删除成功');

@@ -58,9 +58,10 @@ class AuthorizationServiceTest extends TestCase
             ->with(1)
             ->willReturn([1, 2]);
 
-        $this->roleRepository->expects($this->exactly(2))
-            ->method('getPermissionIds')
-            ->willReturnOnConsecutiveCalls([1, 2], [2, 3]);
+        $this->roleRepository->expects($this->once())
+            ->method('getPermissionIdsByRoleIds')
+            ->with([1, 2])
+            ->willReturn([1, 2, 3]);
 
         $permission1 = new Permission('权限1', 'system:user:list');
         $permission1->setId(new PermissionId(1));
@@ -102,7 +103,7 @@ class AuthorizationServiceTest extends TestCase
     public function test_get_user_permission_codes_returns_empty_when_no_permissions(): void
     {
         $this->adminUserRepository->method('getRoleIds')->willReturn([1]);
-        $this->roleRepository->method('getPermissionIds')->willReturn([]);
+        $this->roleRepository->method('getPermissionIdsByRoleIds')->willReturn([]);
 
         $result = $this->service->getUserPermissionCodes(1);
 
@@ -198,7 +199,7 @@ class AuthorizationServiceTest extends TestCase
     public function test_get_user_button_permissions(): void
     {
         $this->adminUserRepository->method('getRoleIds')->willReturn([1]);
-        $this->roleRepository->method('getPermissionIds')->willReturn([1, 2]);
+        $this->roleRepository->method('getPermissionIdsByRoleIds')->willReturn([1, 2]);
 
         $apiPermission = new Permission('用户列表', 'system:user:list');
         $apiPermission->setId(new PermissionId(1));
@@ -248,7 +249,7 @@ class AuthorizationServiceTest extends TestCase
     public function test_get_user_menu_tree(): void
     {
         $this->adminUserRepository->method('getRoleIds')->willReturn([1]);
-        $this->roleRepository->method('getPermissionIds')->willReturn([1]);
+        $this->roleRepository->method('getPermissionIdsByRoleIds')->willReturn([1]);
 
         $permission = new Permission('用户列表', 'system:user:list', new MenuId(2));
         $permission->setId(new PermissionId(1));
@@ -262,8 +263,10 @@ class AuthorizationServiceTest extends TestCase
         $childMenu = new Menu('system_user', '用户管理', new MenuId(1));
         $childMenu->setId(new MenuId(2));
 
-        $this->menuRepository->method('findByIds')->willReturn([$childMenu]);
-        $this->menuRepository->method('findAllEnabled')->willReturn([$parentMenu, $childMenu]);
+        $this->menuRepository->expects($this->once())
+            ->method('findSelfAndAncestorsByIds')
+            ->with([2])
+            ->willReturn([$parentMenu, $childMenu]);
 
         $result = $this->service->getUserMenuTree(1);
 
@@ -276,7 +279,7 @@ class AuthorizationServiceTest extends TestCase
     public function test_get_user_menu_tree_sorts_children_recursively(): void
     {
         $this->adminUserRepository->method('getRoleIds')->willReturn([1]);
-        $this->roleRepository->method('getPermissionIds')->willReturn([1, 2]);
+        $this->roleRepository->method('getPermissionIdsByRoleIds')->willReturn([1, 2]);
 
         $slowPermission = new Permission('慢菜单权限', 'system:slow:list', new MenuId(2));
         $slowPermission->setId(new PermissionId(1));
@@ -297,8 +300,10 @@ class AuthorizationServiceTest extends TestCase
         $fastChild->setId(new MenuId(3));
         $fastChild->setSort(10);
 
-        $this->menuRepository->method('findByIds')->willReturn([$slowChild, $fastChild]);
-        $this->menuRepository->method('findAllEnabled')->willReturn([$parentMenu, $slowChild, $fastChild]);
+        $this->menuRepository->expects($this->once())
+            ->method('findSelfAndAncestorsByIds')
+            ->with([2, 3])
+            ->willReturn([$parentMenu, $slowChild, $fastChild]);
 
         $result = $this->service->getUserMenuTree(1);
 

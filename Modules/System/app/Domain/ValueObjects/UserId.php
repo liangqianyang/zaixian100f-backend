@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\System\Domain\ValueObjects;
 
+use Shared\Domain\ValueObjects\DomainIdInterface;
+
 /**
  * 用户ID值对象
  */
-final readonly class UserId
+final readonly class UserId implements DomainIdInterface
 {
     public function __construct(
         private int $value

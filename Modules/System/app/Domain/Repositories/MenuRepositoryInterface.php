@@ -30,6 +30,14 @@ interface MenuRepositoryInterface
     public function findByIds(array $ids): array;
 
     /**
+     * 根据菜单 ID 列表查找自身和所有启用父级菜单
+     *
+     * @param  array<int>  $ids
+     * @return Menu[]
+     */
+    public function findSelfAndAncestorsByIds(array $ids): array;
+
+    /**
      * 保存菜单
      */
     public function save(Menu $menu): Menu;

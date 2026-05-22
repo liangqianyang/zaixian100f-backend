@@ -6,12 +6,14 @@ namespace Modules\System\Infrastructure\Persistence\Eloquent\Repositories;
 
 use DateMalformedStringException;
 use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\Repositories\MenuRepositoryInterface;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
 use Shared\Domain\Exceptions\BusinessException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 
 /**
  * 菜单仓储实现
@@ -66,9 +68,63 @@ class MenuRepository implements MenuRepositoryInterface
     }
 
     /**
+     * 根据 ID 数组批量查找菜单自身和所有启用父级菜单
+     *
+     * WHY: 只返回启用状态的菜单节点，如果某级父菜单被禁用，
+     * 该父菜单及其整棵子树都不会出现在结果中——这是有意的：
+     * 禁用父菜单意味着整条路径不可用，子菜单即使启用也不会展示给用户。
+     *
+     * @param  array<int>  $ids  菜单 ID 数组
+     * @return array<Menu>
+     *
+     * @throws DateMalformedStringException
+     */
+    public function findSelfAndAncestorsByIds(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map(fn ($id): int => (int) $id, $ids),
+            fn (int $id): bool => $id > 0
+        )));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($ids), '?'));
+        $table = DB::connection()->getQueryGrammar()->wrapTable((new MenuModel)->getTable());
+        $rows = DB::select(
+            <<<SQL
+            WITH RECURSIVE menu_tree AS (
+                SELECT *
+                FROM {$table}
+                WHERE id IN ({$placeholders}) AND status = ?
+                UNION
+                SELECT parent.*
+                FROM {$table} parent
+                INNER JOIN menu_tree child ON child.parent_id = parent.id
+                WHERE parent.status = ? AND child.parent_id <> 0
+            )
+            SELECT *
+            FROM menu_tree
+            ORDER BY sort ASC, id ASC
+            SQL,
+            array_merge($ids, [Status::ENABLED, Status::ENABLED])
+        );
+
+        $models = MenuModel::hydrate(array_map(
+            fn (object $row): array => (array) $row,
+            $rows
+        ));
+
+        return $models->map(fn ($model) => $this->toEntity($model))->toArray();
+    }
+
+    /**
      * 保存菜单（新增或更新）
      *
      * @param  Menu  $menu  菜单实体
+     *
+     * @throws EntityNotFoundException
      */
     public function save(Menu $menu): Menu
     {
@@ -98,12 +154,11 @@ class MenuRepository implements MenuRepositoryInterface
         ];
 
         if ($menu->getId() !== null) {
-            $model = MenuModel::find($menu->getId()->getValue());
-            if ($model === null) {
+            $id = $menu->getId()->getValue();
+            $affected = MenuModel::query()->whereKey($id)->update($data);
+            if ($affected === 0 && ! MenuModel::query()->whereKey($id)->exists()) {
                 throw BusinessException::notFound('菜单不存在，保存失败');
             }
-
-            $model->update($data);
         } else {
             $model = MenuModel::create($data);
             $menu->setId(new MenuId($model->id));

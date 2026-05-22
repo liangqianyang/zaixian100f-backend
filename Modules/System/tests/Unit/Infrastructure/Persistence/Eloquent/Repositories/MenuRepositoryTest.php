@@ -109,6 +109,50 @@ class MenuRepositoryTest extends TestCase
         $this->assertEmpty($result);
     }
 
+    public function test_find_self_and_ancestors_by_ids(): void
+    {
+        $root = MenuModel::create([
+            'parent_id' => 0,
+            'code' => 'root_menu',
+            'name' => '根菜单',
+            'type' => 1,
+            'sort' => 1,
+            'status' => 1,
+        ]);
+
+        $parent = MenuModel::create([
+            'parent_id' => $root->id,
+            'code' => 'parent_menu',
+            'name' => '父菜单',
+            'type' => 1,
+            'sort' => 2,
+            'status' => 1,
+        ]);
+
+        $child = MenuModel::create([
+            'parent_id' => $parent->id,
+            'code' => 'child_menu',
+            'name' => '子菜单',
+            'type' => 1,
+            'sort' => 3,
+            'status' => 1,
+        ]);
+
+        MenuModel::create([
+            'parent_id' => 0,
+            'code' => 'sibling_menu',
+            'name' => '无关菜单',
+            'type' => 1,
+            'sort' => 4,
+            'status' => 1,
+        ]);
+
+        $result = $this->repository->findSelfAndAncestorsByIds([$child->id]);
+        $codes = array_map(fn (Menu $menu): string => $menu->getCode(), $result);
+
+        $this->assertSame(['root_menu', 'parent_menu', 'child_menu'], $codes);
+    }
+
     /**
      * 测试：保存新菜单
      */

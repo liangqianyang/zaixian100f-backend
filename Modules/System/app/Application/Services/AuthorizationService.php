@@ -37,12 +37,7 @@ readonly class AuthorizationService
             return [];
         }
 
-        $permissionIds = [];
-        foreach ($roleIds as $roleId) {
-            $permissionIds = array_merge($permissionIds, $this->roleRepository->getPermissionIds($roleId));
-        }
-
-        $permissionIds = array_unique($permissionIds);
+        $permissionIds = $this->roleRepository->getPermissionIdsByRoleIds($roleIds);
         if (empty($permissionIds)) {
             return [];
         }
@@ -119,12 +114,10 @@ readonly class AuthorizationService
             return [];
         }
 
-        // 获取菜单并补充父级菜单
-        $menus = $this->menuRepository->findByIds($menuIds);
-        $allMenus = $this->menuRepository->findAllEnabled();
+        // CTE 已返回目标菜单及所有父级，直接构建树
+        $menus = $this->menuRepository->findSelfAndAncestorsByIds($menuIds);
 
-        // 构建完整菜单树（包含父级）
-        return $this->buildMenuTree($menus, $allMenus);
+        return $this->buildMenuTree($menus);
     }
 
     /**
@@ -152,38 +145,28 @@ readonly class AuthorizationService
     }
 
     /**
-     * 构建菜单树
+     * 从菜单列表构建树结构
      *
-     * @param  Menu[]  $targetMenus  目标菜单（用户有权限的菜单）
-     * @param  Menu[]  $allMenus  所有菜单
+     * @param  Menu[]  $menus  已包含目标菜单和所有父级的完整集合
      * @return Menu[]
      */
-    private function buildMenuTree(array $targetMenus, array $allMenus): array
+    private function buildMenuTree(array $menus): array
     {
-        // 获取所有需要展示的菜单ID（包括父级）
-        $targetIds = array_map(fn (Menu $m) => $m->getId()?->getValue(), $targetMenus);
-        $needIds = $this->collectParentIds($targetIds, $allMenus);
-        $needIds = array_unique(array_merge($targetIds, $needIds));
-
-        // 过滤出需要的菜单
         $menuMap = [];
-        foreach ($allMenus as $menu) {
+        foreach ($menus as $menu) {
             $id = $menu->getId()?->getValue();
-            if ($id !== null && in_array($id, $needIds, true)) {
+            if ($id !== null) {
                 $menuMap[$id] = $menu;
             }
         }
 
-        // 构建树结构
         $tree = [];
         foreach ($menuMap as $menu) {
             $parentId = $menu->getParentId()->getValue();
             if ($parentId === 0) {
                 $tree[] = $menu;
-            } else {
-                if (isset($menuMap[$parentId])) {
-                    $menuMap[$parentId]->addChild($menu);
-                }
+            } elseif (isset($menuMap[$parentId])) {
+                $menuMap[$parentId]->addChild($menu);
             }
         }
 
@@ -214,42 +197,5 @@ readonly class AuthorizationService
     {
         return $a->getSort() <=> $b->getSort()
             ?: ($a->getId()?->getValue() ?? 0) <=> ($b->getId()?->getValue() ?? 0);
-    }
-
-    /**
-     * 递归收集父级菜单ID
-     *
-     * @param  array<int|null>  $menuIds
-     * @param  Menu[]  $allMenus
-     * @return array<int>
-     */
-    private function collectParentIds(array $menuIds, array $allMenus): array
-    {
-        $menuMap = [];
-        foreach ($allMenus as $menu) {
-            $id = $menu->getId()?->getValue();
-            if ($id !== null) {
-                $menuMap[$id] = $menu;
-            }
-        }
-
-        $parentIds = [];
-        foreach ($menuIds as $menuId) {
-            if ($menuId === null || ! isset($menuMap[$menuId])) {
-                continue;
-            }
-
-            $currentMenu = $menuMap[$menuId];
-            while (true) {
-                $parentId = $currentMenu->getParentId()->getValue();
-                if ($parentId === 0 || ! isset($menuMap[$parentId])) {
-                    break;
-                }
-                $parentIds[] = $parentId;
-                $currentMenu = $menuMap[$parentId];
-            }
-        }
-
-        return $parentIds;
     }
 }

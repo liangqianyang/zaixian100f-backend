@@ -12,9 +12,7 @@ use Modules\System\Application\Services\MenuService;
 use Modules\System\Interfaces\Requests\StoreMenuRequest;
 use Modules\System\Interfaces\Requests\UpdateMenuRequest;
 use Modules\System\Interfaces\Resources\Admin\MenuResource;
-use Shared\Application\Services\OperationLogService;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
-use Shared\Domain\OperationLogs\OperationAction;
 use Shared\Interfaces\Attributes\Permission;
 use Shared\Interfaces\Controllers\Concerns\ResolvesRequestActorInfo;
 
@@ -26,8 +24,7 @@ class MenuController extends BaseController
     use ResolvesRequestActorInfo;
 
     public function __construct(
-        private readonly MenuService $menuService,
-        private readonly OperationLogService $operationLogService
+        private readonly MenuService $menuService
     ) {}
 
     /**
@@ -82,19 +79,12 @@ class MenuController extends BaseController
     #[Permission(code: 'system:menu:create', name: '创建菜单', menuCode: 'system:menu')]
     public function store(StoreMenuRequest $request): JsonResponse
     {
-        try {
-            $menu = $this->menuService->create(CreateMenuCommand::fromArray($request->validated()));
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::CREATE,
-                null,
-                $menu,
-                $this->requestActorInfo($request)
-            );
+        $menu = $this->menuService->create(
+            CreateMenuCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
 
-            return $this->success(new MenuResource($menu), '创建成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(new MenuResource($menu), '创建成功');
     }
 
     /**
@@ -103,24 +93,13 @@ class MenuController extends BaseController
     #[Permission(code: 'system:menu:update', name: '更新菜单', menuCode: 'system:menu')]
     public function update(UpdateMenuRequest $request, int $id): JsonResponse
     {
-        $before = $this->menuService->findById($id);
-        if ($before === null) {
-            return $this->error(SystemErrorCode::DATA_NOT_FOUND, '菜单不存在', httpStatus: 404);
-        }
+        $menu = $this->menuService->update(
+            $id,
+            UpdateMenuCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
 
-        try {
-            $menu = $this->menuService->update($id, UpdateMenuCommand::fromArray($request->validated()));
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::UPDATE,
-                $before,
-                $menu,
-                $this->requestActorInfo($request)
-            );
-
-            return $this->success(new MenuResource($menu), '更新成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(new MenuResource($menu), '更新成功');
     }
 
     /**
@@ -129,28 +108,12 @@ class MenuController extends BaseController
     #[Permission(code: 'system:menu:delete', name: '删除菜单', menuCode: 'system:menu')]
     public function destroy(Request $request, int $id): JsonResponse
     {
-        $before = $this->menuService->findById($id);
-        if ($before === null) {
-            return $this->error(SystemErrorCode::DATA_NOT_FOUND, '菜单不存在', httpStatus: 404);
+        $result = $this->menuService->delete($id, $this->requestActorInfo($request));
+
+        if (! $result) {
+            return $this->error(SystemErrorCode::OPERATION_FAILED, '删除失败');
         }
 
-        try {
-            $result = $this->menuService->delete($id);
-
-            if (! $result) {
-                return $this->error(SystemErrorCode::OPERATION_FAILED, '删除失败');
-            }
-
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::DELETE,
-                $before,
-                null,
-                $this->requestActorInfo($request)
-            );
-
-            return $this->success(null, '删除成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(null, '删除成功');
     }
 }

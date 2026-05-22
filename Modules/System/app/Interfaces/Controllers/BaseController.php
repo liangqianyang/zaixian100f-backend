@@ -6,7 +6,6 @@ namespace Modules\System\Interfaces\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
-use InvalidArgumentException;
 use Shared\Domain\Exceptions\ErrorCode\ErrorCodeRegistry;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
 use Shared\Domain\Exceptions\ErrorCodeInterface;
@@ -54,30 +53,6 @@ abstract class BaseController extends Controller
             'message' => $message,
             'data' => $data,
         ], $httpStatus);
-    }
-
-    protected function invalidArgumentError(InvalidArgumentException $exception): JsonResponse
-    {
-        $message = $exception->getMessage();
-
-        return $this->error($this->errorCodeForInvalidArgument($message), $message);
-    }
-
-    private function errorCodeForInvalidArgument(string $message): ErrorCodeInterface
-    {
-        if (str_contains($message, '不存在')) {
-            return SystemErrorCode::DATA_NOT_FOUND;
-        }
-
-        if (str_contains($message, '已存在')) {
-            return SystemErrorCode::DATA_ALREADY_EXISTS;
-        }
-
-        if (str_contains($message, '失败') || str_contains($message, '无法')) {
-            return SystemErrorCode::OPERATION_FAILED;
-        }
-
-        return SystemErrorCode::PARAM_INVALID;
     }
 
     /**

@@ -12,9 +12,7 @@ use Modules\System\Application\Services\RoleService;
 use Modules\System\Interfaces\Requests\StoreRoleRequest;
 use Modules\System\Interfaces\Requests\UpdateRoleRequest;
 use Modules\System\Interfaces\Resources\Admin\RoleResource;
-use Shared\Application\Services\OperationLogService;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
-use Shared\Domain\OperationLogs\OperationAction;
 use Shared\Interfaces\Attributes\Permission;
 use Shared\Interfaces\Controllers\Concerns\ResolvesRequestActorInfo;
 
@@ -26,8 +24,7 @@ class RoleController extends BaseController
     use ResolvesRequestActorInfo;
 
     public function __construct(
-        private readonly RoleService $roleService,
-        private readonly OperationLogService $operationLogService
+        private readonly RoleService $roleService
     ) {}
 
     /**
@@ -87,19 +84,12 @@ class RoleController extends BaseController
     #[Permission(code: 'system:role:create', name: '创建角色', menuCode: 'system:role')]
     public function store(StoreRoleRequest $request): JsonResponse
     {
-        try {
-            $role = $this->roleService->create(CreateRoleCommand::fromArray($request->validated()));
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::CREATE,
-                null,
-                $role,
-                $this->requestActorInfo($request)
-            );
+        $role = $this->roleService->create(
+            CreateRoleCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
 
-            return $this->success(new RoleResource($role), '创建成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(new RoleResource($role), '创建成功');
     }
 
     /**
@@ -108,24 +98,13 @@ class RoleController extends BaseController
     #[Permission(code: 'system:role:update', name: '更新角色', menuCode: 'system:role')]
     public function update(UpdateRoleRequest $request, int $id): JsonResponse
     {
-        $before = $this->roleService->findById($id);
-        if ($before === null) {
-            return $this->error(SystemErrorCode::DATA_NOT_FOUND, '角色不存在', httpStatus: 404);
-        }
+        $role = $this->roleService->update(
+            $id,
+            UpdateRoleCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
 
-        try {
-            $role = $this->roleService->update($id, UpdateRoleCommand::fromArray($request->validated()));
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::UPDATE,
-                $before,
-                $role,
-                $this->requestActorInfo($request)
-            );
-
-            return $this->success(new RoleResource($role), '更新成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(new RoleResource($role), '更新成功');
     }
 
     /**
@@ -134,27 +113,12 @@ class RoleController extends BaseController
     #[Permission(code: 'system:role:delete', name: '删除角色', menuCode: 'system:role')]
     public function destroy(Request $request, int $id): JsonResponse
     {
-        $before = $this->roleService->findById($id);
+        $result = $this->roleService->delete($id, $this->requestActorInfo($request));
 
-        try {
-            $result = $this->roleService->delete($id);
-
-            if (! $result) {
-                return $this->error(SystemErrorCode::OPERATION_FAILED, '删除失败');
-            }
-
-            if ($before !== null) {
-                $this->operationLogService->recordSubjectChange(
-                    OperationAction::DELETE,
-                    $before,
-                    null,
-                    $this->requestActorInfo($request)
-                );
-            }
-
-            return $this->success(null, '删除成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
+        if (! $result) {
+            return $this->error(SystemErrorCode::OPERATION_FAILED, '删除失败');
         }
+
+        return $this->success(null, '删除成功');
     }
 }

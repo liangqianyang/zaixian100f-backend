@@ -10,25 +10,34 @@ use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\Repositories\MenuRepositoryInterface;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
+use Shared\Application\DTOs\RequestActorInfo;
+use Shared\Application\Services\Concerns\RecordsOperationLog;
+use Shared\Application\Services\OperationLogService;
 use Shared\Application\Transactions\TransactionManagerInterface;
 use Shared\Domain\Exceptions\BusinessException;
+use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
+use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\OperationLogs\OperationAction;
 
 /**
  * 菜单应用服务
  */
 readonly class MenuService
 {
+    use RecordsOperationLog;
+
     public function __construct(
         private MenuRepositoryInterface $menuRepository,
-        private TransactionManagerInterface $transactionManager
+        private TransactionManagerInterface $transactionManager,
+        private OperationLogService $operationLogService
     ) {}
 
     /**
      * 创建菜单
      */
-    public function create(CreateMenuCommand $command): Menu
+    public function create(CreateMenuCommand $command, ?RequestActorInfo $requestInfo = null): Menu
     {
-        return $this->transactionManager->run(function () use ($command): Menu {
+        return $this->transactionManager->run(function () use ($command, $requestInfo): Menu {
             if ($this->menuRepository->existsByCode($command->code)) {
                 throw BusinessException::alreadyExists('菜单编码已存在');
             }
@@ -58,20 +67,25 @@ readonly class MenuService
                 new Status($command->status)
             );
 
-            return $this->menuRepository->save($menu);
+            $menu = $this->menuRepository->save($menu);
+            $this->recordOperationLog(OperationAction::CREATE, null, $menu, $requestInfo);
+
+            return $menu;
         });
     }
 
     /**
      * 更新菜单
      */
-    public function update(int $id, UpdateMenuCommand $command): Menu
+    public function update(int $id, UpdateMenuCommand $command, ?RequestActorInfo $requestInfo = null): Menu
     {
-        return $this->transactionManager->run(function () use ($id, $command): Menu {
-            $menu = $this->menuRepository->findById($id);
-            if ($menu === null) {
+        return $this->transactionManager->run(function () use ($id, $command, $requestInfo): Menu {
+            $before = $this->menuRepository->findById($id);
+            if ($before === null) {
                 throw BusinessException::notFound('菜单不存在');
             }
+
+            $menu = clone $before;
 
             if ($command->hasCode && $command->code !== null && $this->menuRepository->existsByCode($command->code, $id)) {
                 throw BusinessException::alreadyExists('菜单编码已存在');
@@ -162,28 +176,37 @@ readonly class MenuService
             }
 
             if ($command->hasStatus && $command->status !== null) {
-                if ($command->status === Status::ENABLED) {
-                    $menu->enable();
-                } else {
-                    $menu->disable();
-                }
+                $menu->applyStatus($command->status);
             }
 
-            return $this->menuRepository->save($menu);
+            $menu = $this->menuRepository->save($menu);
+            $this->recordOperationLog(OperationAction::UPDATE, $before, $menu, $requestInfo);
+
+            return $menu;
         });
     }
 
     /**
      * 删除菜单
      */
-    public function delete(int $id): bool
+    public function delete(int $id, ?RequestActorInfo $requestInfo = null): bool
     {
-        return $this->transactionManager->run(function () use ($id): bool {
-            if ($this->menuRepository->hasChildren($id)) {
-                throw BusinessException::operationFailed('该菜单下有子菜单，无法删除');
+        return $this->transactionManager->run(function () use ($id, $requestInfo): bool {
+            $before = $this->menuRepository->findById($id);
+            if ($before === null) {
+                throw BusinessException::notFound('菜单不存在');
             }
 
-            return $this->menuRepository->delete($id);
+            if ($this->menuRepository->hasChildren($id)) {
+                throw new WarningException(SystemErrorCode::OPERATION_FAILED, '该菜单下有子菜单，无法删除');
+            }
+
+            $deleted = $this->menuRepository->delete($id);
+            if ($deleted) {
+                $this->recordOperationLog(OperationAction::DELETE, $before, null, $requestInfo);
+            }
+
+            return $deleted;
         });
     }
 
@@ -214,5 +237,10 @@ readonly class MenuService
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array
     {
         return $this->menuRepository->paginate($filters, $page, $perPage);
+    }
+
+    protected function getOperationLogService(): OperationLogService
+    {
+        return $this->operationLogService;
     }
 }

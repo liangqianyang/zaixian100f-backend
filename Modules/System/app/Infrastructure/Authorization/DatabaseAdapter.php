@@ -21,9 +21,8 @@ class DatabaseAdapter implements Adapter
      */
     public function loadPolicy(Model $model): void
     {
-        $rules = CasbinRuleModel::all();
-
-        foreach ($rules as $rule) {
+        // Casbin 初始化模型时要求适配器加载完整策略；这里用 cursor 避免一次性把全部策略模型放进内存。
+        foreach (CasbinRuleModel::query()->orderBy('id')->cursor() as $rule) {
             $this->loadPolicyLine($this->formatPolicyLine($rule), $model);
         }
     }
@@ -116,6 +115,7 @@ class DatabaseAdapter implements Adapter
         if ($rule->ptype === 'p') {
             $fields[] = $rule->v0;
             $fields[] = $rule->v1;
+            // WHY: Casbin 对 p-type 规则中空的 v2 视为通配符（匹配所有），空字符串是持久化时的占位
             $fields[] = $rule->v2 !== '' ? $rule->v2 : '*';
         } else {
             foreach ([$rule->v0, $rule->v1, $rule->v2, $rule->v3, $rule->v4, $rule->v5] as $value) {

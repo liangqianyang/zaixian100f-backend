@@ -22,7 +22,6 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions) {
         // 处理业务异常
         $exceptions->render(function (BusinessException $e, Request $request) {
-            // 根据异常类型记录不同级别的日志
             $logLevel = $e->getLogLevel();
             Log::{$logLevel}($e->getMessage(), [
                 'code' => $e->getBusinessCode(),
@@ -35,12 +34,13 @@ return Application::configure(basePath: dirname(__DIR__))
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json($e->toArray(), $e->getHttpStatusCode());
             }
+
+            return null;
         });
 
         // 处理验证异常，转换为统一的错误码格式
         $exceptions->render(function (ValidationException $e, Request $request) {
             if ($request->expectsJson() || $request->is('api/*')) {
-                // 验证异常记录为 warning 级别
                 Log::warning($e->getMessage(), [
                     'code' => SystemErrorCode::PARAM_INVALID->getCode(),
                     'errors' => $e->errors(),
@@ -53,5 +53,32 @@ return Application::configure(basePath: dirname(__DIR__))
                     'data' => $e->errors(),
                 ], 422);
             }
+
+            return null;
+        });
+
+        // 仅处理 Domain/Application 层抛出的 InvalidArgumentException，
+        // 忽略 PHP 内置和第三方库的同名异常。
+        $exceptions->render(function (\InvalidArgumentException $e, Request $request) {
+            $ns = (new \ReflectionClass($e))->getNamespaceName();
+            if ($ns !== '' && ! str_starts_with($ns, 'Modules\\') && ! str_starts_with($ns, 'Shared\\')) {
+                return null;
+            }
+
+            if ($request->expectsJson() || $request->is('api/*')) {
+                Log::warning($e->getMessage(), [
+                    'code' => SystemErrorCode::PARAM_INVALID->getCode(),
+                    'url' => $request->fullUrl(),
+                    'method' => $request->method(),
+                ]);
+
+                return response()->json([
+                    'code' => SystemErrorCode::PARAM_INVALID->getCode(),
+                    'message' => $e->getMessage() ?: SystemErrorCode::PARAM_INVALID->getMessage(),
+                    'data' => null,
+                ], 400);
+            }
+
+            return null;
         });
     })->create();

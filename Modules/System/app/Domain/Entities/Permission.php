@@ -5,17 +5,24 @@ declare(strict_types=1);
 namespace Modules\System\Domain\Entities;
 
 use DateTimeImmutable;
+use Modules\System\Domain\Entities\Concerns\AssertsNotBlank;
+use Modules\System\Domain\Entities\Concerns\HasIdentity;
+use Modules\System\Domain\Entities\Concerns\HasStatusToggle;
+use Modules\System\Domain\Entities\Concerns\SystemOperationLogSubject;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\PermissionId;
 use Modules\System\Domain\ValueObjects\Status;
-use Shared\Domain\OperationLogs\BusinessDomain;
 use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
 
-/**
- * 权限实体
- */
 class Permission implements OperationLogSubjectInterface
 {
+    use AssertsNotBlank;
+    use HasIdentity;
+    use HasStatusToggle;
+    use SystemOperationLogSubject;
+
+    protected const string ENTITY_LABEL = '权限';
+
     public const int TYPE_BUTTON = 1;
 
     public const int TYPE_API = 2;
@@ -55,8 +62,8 @@ class Permission implements OperationLogSubjectInterface
         int $sort = 0,
         ?Status $status = null
     ) {
-        $this->assertNotBlank($name, '权限名称');
-        $this->assertNotBlank($code, '权限编码');
+        self::assertNotBlank($name, '权限名称');
+        self::assertNotBlank($code, '权限编码');
 
         $this->name = $name;
         $this->code = $code;
@@ -72,15 +79,6 @@ class Permission implements OperationLogSubjectInterface
     public function getId(): ?PermissionId
     {
         return $this->id;
-    }
-
-    public function setId(PermissionId $id): void
-    {
-        if ($this->id !== null) {
-            throw new \LogicException('权限ID不能重复设置');
-        }
-
-        $this->id = $id;
     }
 
     public function getMenuId(): MenuId
@@ -100,7 +98,7 @@ class Permission implements OperationLogSubjectInterface
 
     public function setName(string $name): void
     {
-        $this->assertNotBlank($name, '权限名称');
+        self::assertNotBlank($name, '权限名称');
 
         $this->name = $name;
     }
@@ -112,7 +110,7 @@ class Permission implements OperationLogSubjectInterface
 
     public function setCode(string $code): void
     {
-        $this->assertNotBlank($code, '权限编码');
+        self::assertNotBlank($code, '权限编码');
 
         $this->code = $code;
     }
@@ -182,21 +180,6 @@ class Permission implements OperationLogSubjectInterface
         return $this->status;
     }
 
-    public function enable(): void
-    {
-        $this->status = Status::enabled();
-    }
-
-    public function disable(): void
-    {
-        $this->status = Status::disabled();
-    }
-
-    public function isEnabled(): bool
-    {
-        return $this->status->isEnabled();
-    }
-
     public function getCreatedAt(): ?DateTimeImmutable
     {
         return $this->createdAt;
@@ -217,11 +200,6 @@ class Permission implements OperationLogSubjectInterface
         $this->updatedAt = $updatedAt;
     }
 
-    public function operationLogBusinessDomain(): BusinessDomain
-    {
-        return BusinessDomain::SYSTEM;
-    }
-
     public function operationLogBusinessType(): string
     {
         return 'permission';
@@ -235,11 +213,6 @@ class Permission implements OperationLogSubjectInterface
     public function operationLogTargetLabel(): string
     {
         return '权限';
-    }
-
-    public function operationLogTargetId(): ?string
-    {
-        return $this->id === null ? null : (string) $this->id->getValue();
     }
 
     public function operationLogTargetName(): string
@@ -263,12 +236,5 @@ class Permission implements OperationLogSubjectInterface
             'sort' => $this->sort,
             'status' => $this->status->getValue(),
         ];
-    }
-
-    private function assertNotBlank(string $value, string $field): void
-    {
-        if (trim($value) === '') {
-            throw new \InvalidArgumentException($field.'不能为空');
-        }
     }
 }

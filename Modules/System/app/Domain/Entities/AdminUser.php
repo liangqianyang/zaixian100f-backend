@@ -6,19 +6,26 @@ namespace Modules\System\Domain\Entities;
 
 use DateTimeImmutable;
 use Modules\System\Domain\Contracts\PasswordHasherInterface;
+use Modules\System\Domain\Entities\Concerns\AssertsNotBlank;
+use Modules\System\Domain\Entities\Concerns\HasIdentity;
+use Modules\System\Domain\Entities\Concerns\HasStatusToggle;
+use Modules\System\Domain\Entities\Concerns\SystemOperationLogSubject;
 use Modules\System\Domain\ValueObjects\Email;
 use Modules\System\Domain\ValueObjects\Password;
 use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Domain\ValueObjects\UserId;
-use Shared\Domain\OperationLogs\BusinessDomain;
 use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
 
-/**
- * 后台用户实体
- */
 class AdminUser implements OperationLogSubjectInterface
 {
+    use AssertsNotBlank;
+    use HasIdentity;
+    use HasStatusToggle;
+    use SystemOperationLogSubject;
+
+    protected const string ENTITY_LABEL = '用户';
+
     private ?UserId $id = null;
 
     private string $username;
@@ -39,7 +46,7 @@ class AdminUser implements OperationLogSubjectInterface
 
     private ?DateTimeImmutable $updatedAt = null;
 
-    /** @var array<int> 角色ID列表 */
+    /** @var array<int> */
     private array $roleIds = [];
 
     public function __construct(
@@ -51,7 +58,7 @@ class AdminUser implements OperationLogSubjectInterface
         string $avatar = '',
         ?Status $status = null
     ) {
-        $this->assertNotBlank($username, '用户名');
+        self::assertNotBlank($username, '用户名');
 
         $this->username = $username;
         $this->password = $password;
@@ -65,15 +72,6 @@ class AdminUser implements OperationLogSubjectInterface
     public function getId(): ?UserId
     {
         return $this->id;
-    }
-
-    public function setId(UserId $id): void
-    {
-        if ($this->id !== null) {
-            throw new \LogicException('用户ID不能重复设置');
-        }
-
-        $this->id = $id;
     }
 
     public function getUsername(): string
@@ -136,21 +134,6 @@ class AdminUser implements OperationLogSubjectInterface
         return $this->status;
     }
 
-    public function enable(): void
-    {
-        $this->status = Status::enabled();
-    }
-
-    public function disable(): void
-    {
-        $this->status = Status::disabled();
-    }
-
-    public function isEnabled(): bool
-    {
-        return $this->status->isEnabled();
-    }
-
     public function getCreatedAt(): ?DateTimeImmutable
     {
         return $this->createdAt;
@@ -187,17 +170,9 @@ class AdminUser implements OperationLogSubjectInterface
         $this->roleIds = $roleIds;
     }
 
-    /**
-     * 验证密码
-     */
     public function verifyPassword(string $plainPassword, PasswordHasherInterface $passwordHasher): bool
     {
         return $this->password->verify($plainPassword, $passwordHasher);
-    }
-
-    public function operationLogBusinessDomain(): BusinessDomain
-    {
-        return BusinessDomain::SYSTEM;
     }
 
     public function operationLogBusinessType(): string
@@ -213,11 +188,6 @@ class AdminUser implements OperationLogSubjectInterface
     public function operationLogTargetLabel(): string
     {
         return '后台用户';
-    }
-
-    public function operationLogTargetId(): ?string
-    {
-        return $this->id === null ? null : (string) $this->id->getValue();
     }
 
     public function operationLogTargetName(): string
@@ -239,12 +209,5 @@ class AdminUser implements OperationLogSubjectInterface
             'status' => $this->status->getValue(),
             'role_ids' => $this->roleIds,
         ];
-    }
-
-    private function assertNotBlank(string $value, string $field): void
-    {
-        if (trim($value) === '') {
-            throw new \InvalidArgumentException($field.'不能为空');
-        }
     }
 }

@@ -6,12 +6,14 @@ namespace Modules\System\Infrastructure\Persistence\Eloquent\Repositories;
 
 use DateMalformedStringException;
 use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 use Modules\System\Domain\Entities\Role;
 use Modules\System\Domain\Repositories\RoleRepositoryInterface;
 use Modules\System\Domain\ValueObjects\RoleId;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use Shared\Domain\Exceptions\BusinessException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 
 /**
  * 角色仓储实现
@@ -55,6 +57,8 @@ class RoleRepository implements RoleRepositoryInterface
      * 保存角色（新增或更新）
      *
      * @param  Role  $role  角色实体
+     *
+     * @throws EntityNotFoundException
      */
     public function save(Role $role): Role
     {
@@ -66,12 +70,11 @@ class RoleRepository implements RoleRepositoryInterface
         ];
 
         if ($role->getId() !== null) {
-            $model = RoleModel::find($role->getId()->getValue());
-            if ($model === null) {
+            $id = $role->getId()->getValue();
+            $affected = RoleModel::query()->whereKey($id)->update($data);
+            if ($affected === 0 && ! RoleModel::query()->whereKey($id)->exists()) {
                 throw BusinessException::notFound('角色不存在，保存失败');
             }
-
-            $model->update($data);
         } else {
             $model = RoleModel::create($data);
             $role->setId(new RoleId($model->id));
@@ -87,15 +90,10 @@ class RoleRepository implements RoleRepositoryInterface
      */
     public function delete(int $id): bool
     {
-        $model = RoleModel::find($id);
-        if ($model) {
-            $model->permissions()->detach();
-            $model->adminUsers()->detach();
+        DB::table('role_permissions')->where('role_id', $id)->delete();
+        DB::table('admin_user_roles')->where('role_id', $id)->delete();
 
-            return $model->delete();
-        }
-
-        return false;
+        return RoleModel::destroy($id) > 0;
     }
 
     /**
@@ -169,12 +167,28 @@ class RoleRepository implements RoleRepositoryInterface
      */
     public function getPermissionIds(int $roleId): array
     {
-        $model = RoleModel::find($roleId);
-        if (! $model) {
+        return $this->getPermissionIdsByRoleIds([$roleId]);
+    }
+
+    /**
+     * 批量获取多个角色的权限ID列表
+     *
+     * @param  array<int>  $roleIds
+     * @return array<int>
+     */
+    public function getPermissionIdsByRoleIds(array $roleIds): array
+    {
+        if (empty($roleIds)) {
             return [];
         }
 
-        return $model->permissions()->pluck('permissions.id')->toArray();
+        return DB::table('role_permissions')
+            ->whereIn('role_id', $roleIds)
+            ->pluck('permission_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     /**

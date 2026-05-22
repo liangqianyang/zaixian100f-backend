@@ -6,6 +6,7 @@ namespace Modules\System\Infrastructure\Persistence\Eloquent\Repositories;
 
 use DateMalformedStringException;
 use DateTimeImmutable;
+use Illuminate\Support\Facades\DB;
 use Modules\System\Domain\Entities\AdminUser;
 use Modules\System\Domain\Repositories\AdminUserRepositoryInterface;
 use Modules\System\Domain\ValueObjects\Email;
@@ -15,6 +16,7 @@ use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Domain\ValueObjects\UserId;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
 use Shared\Domain\Exceptions\BusinessException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 
 /**
  * 后台用户仓储实现
@@ -42,7 +44,9 @@ class AdminUserRepository implements AdminUserRepositoryInterface
     }
 
     /**
-     * 保存用户
+     * 保存用户（新增或更新）
+     *
+     * @throws EntityNotFoundException
      */
     public function save(AdminUser $user): AdminUser
     {
@@ -57,12 +61,11 @@ class AdminUserRepository implements AdminUserRepositoryInterface
         ];
 
         if ($user->getId() !== null) {
-            $model = AdminUserModel::find($user->getId()->getValue());
-            if ($model === null) {
+            $id = $user->getId()->getValue();
+            $affected = AdminUserModel::query()->whereKey($id)->update($data);
+            if ($affected === 0 && ! AdminUserModel::query()->whereKey($id)->exists()) {
                 throw BusinessException::notFound('用户不存在，保存失败');
             }
-
-            $model->update($data);
         } else {
             $model = AdminUserModel::create($data);
             $user->setId(new UserId($model->id));
@@ -145,12 +148,11 @@ class AdminUserRepository implements AdminUserRepositoryInterface
      */
     public function getRoleIds(int $userId): array
     {
-        $model = AdminUserModel::find($userId);
-        if (! $model) {
-            return [];
-        }
-
-        return $model->roles()->pluck('roles.id')->toArray();
+        return DB::table('admin_user_roles')
+            ->where('admin_user_id', $userId)
+            ->pluck('role_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
     }
 
     /**

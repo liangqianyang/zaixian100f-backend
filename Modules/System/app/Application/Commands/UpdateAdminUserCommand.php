@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\System\Application\Commands;
 
+use Modules\System\Application\Commands\Concerns\ParsesNullableFields;
+
 readonly class UpdateAdminUserCommand
 {
+    use ParsesNullableFields;
+
     /**
      * @param  array<int>|null  $roleIds
      */
@@ -46,22 +50,10 @@ readonly class UpdateAdminUserCommand
             hasAvatar: array_key_exists('avatar', $data),
             password: self::nullableString($data, 'password'),
             hasPassword: array_key_exists('password', $data),
-            status: array_key_exists('status', $data) && $data['status'] !== null ? (int) $data['status'] : null,
+            status: self::nullableInt($data, 'status'),
             hasStatus: array_key_exists('status', $data),
             roleIds: array_key_exists('role_ids', $data) ? array_map('intval', $data['role_ids'] ?? []) : null,
             hasRoleIds: array_key_exists('role_ids', $data)
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private static function nullableString(array $data, string $key): ?string
-    {
-        if (! array_key_exists($key, $data)) {
-            return null;
-        }
-
-        return $data[$key] === null ? '' : (string) $data[$key];
     }
 }

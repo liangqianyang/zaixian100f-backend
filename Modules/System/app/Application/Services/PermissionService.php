@@ -11,26 +11,33 @@ use Modules\System\Domain\Repositories\MenuRepositoryInterface;
 use Modules\System\Domain\Repositories\PermissionRepositoryInterface;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
+use Shared\Application\DTOs\RequestActorInfo;
+use Shared\Application\Services\Concerns\RecordsOperationLog;
+use Shared\Application\Services\OperationLogService;
 use Shared\Application\Transactions\TransactionManagerInterface;
 use Shared\Domain\Exceptions\BusinessException;
+use Shared\Domain\OperationLogs\OperationAction;
 
 /**
  * 权限应用服务
  */
 readonly class PermissionService
 {
+    use RecordsOperationLog;
+
     public function __construct(
         private PermissionRepositoryInterface $permissionRepository,
         private MenuRepositoryInterface $menuRepository,
-        private TransactionManagerInterface $transactionManager
+        private TransactionManagerInterface $transactionManager,
+        private OperationLogService $operationLogService
     ) {}
 
     /**
      * 创建权限
      */
-    public function create(CreatePermissionCommand $command): Permission
+    public function create(CreatePermissionCommand $command, ?RequestActorInfo $requestInfo = null): Permission
     {
-        return $this->transactionManager->run(function () use ($command): Permission {
+        return $this->transactionManager->run(function () use ($command, $requestInfo): Permission {
             if ($this->permissionRepository->existsByCode($command->code)) {
                 throw BusinessException::alreadyExists('权限编码已存在');
             }
@@ -47,20 +54,25 @@ readonly class PermissionService
                 new Status($command->status)
             );
 
-            return $this->permissionRepository->save($permission);
+            $permission = $this->permissionRepository->save($permission);
+            $this->recordOperationLog(OperationAction::CREATE, null, $permission, $requestInfo);
+
+            return $permission;
         });
     }
 
     /**
      * 更新权限
      */
-    public function update(int $id, UpdatePermissionCommand $command): Permission
+    public function update(int $id, UpdatePermissionCommand $command, ?RequestActorInfo $requestInfo = null): Permission
     {
-        return $this->transactionManager->run(function () use ($id, $command): Permission {
-            $permission = $this->permissionRepository->findById($id);
-            if ($permission === null) {
+        return $this->transactionManager->run(function () use ($id, $command, $requestInfo): Permission {
+            $before = $this->permissionRepository->findById($id);
+            if ($before === null) {
                 throw BusinessException::notFound('权限不存在');
             }
+
+            $permission = clone $before;
 
             if ($command->hasCode && $command->code !== null && $this->permissionRepository->existsByCode($command->code, $id)) {
                 throw BusinessException::alreadyExists('权限编码已存在');
@@ -99,25 +111,34 @@ readonly class PermissionService
             }
 
             if ($command->hasStatus && $command->status !== null) {
-                if ($command->status === Status::ENABLED) {
-                    $permission->enable();
-                } else {
-                    $permission->disable();
-                }
+                $permission->applyStatus($command->status);
             }
 
-            return $this->permissionRepository->save($permission);
+            $permission = $this->permissionRepository->save($permission);
+            $this->recordOperationLog(OperationAction::UPDATE, $before, $permission, $requestInfo);
+
+            return $permission;
         });
     }
 
     /**
      * 删除权限
      */
-    public function delete(int $id): bool
+    public function delete(int $id, ?RequestActorInfo $requestInfo = null): bool
     {
-        return $this->transactionManager->run(
-            fn (): bool => $this->permissionRepository->delete($id)
-        );
+        return $this->transactionManager->run(function () use ($id, $requestInfo): bool {
+            $before = $this->permissionRepository->findById($id);
+            if ($before === null) {
+                throw BusinessException::notFound('权限不存在');
+            }
+
+            $deleted = $this->permissionRepository->delete($id);
+            if ($deleted) {
+                $this->recordOperationLog(OperationAction::DELETE, $before, null, $requestInfo);
+            }
+
+            return $deleted;
+        });
     }
 
     /**
@@ -191,5 +212,10 @@ readonly class PermissionService
         }
 
         return $cache;
+    }
+
+    protected function getOperationLogService(): OperationLogService
+    {
+        return $this->operationLogService;
     }
 }

@@ -42,6 +42,10 @@ Interfaces -> Repository, 运行时代码应通过 Application Service
 Modules/System/app
 ├── Application
 │   ├── Commands
+│   │   ├── Concerns
+│   │   │   └── ParsesNullableFields.php
+│   │   ├── CreateAdminUserCommand.php
+│   │   └── ...
 │   ├── DTOs
 │   ├── Ports
 │   │   └── Outbound
@@ -62,9 +66,19 @@ Modules/System/app
 │   ├── Contracts
 │   │   └── PasswordHasherInterface.php
 │   ├── Entities
+│   │   ├── Concerns
+│   │   │   ├── AssertsNotBlank.php
+│   │   │   ├── HasIdentity.php
+│   │   │   ├── HasStatusToggle.php
+│   │   │   └── SystemOperationLogSubject.php
+│   │   ├── AdminUser.php
+│   │   └── ...
 │   ├── Events
 │   ├── Repositories
 │   └── ValueObjects
+│       ├── UserId.php
+│       ├── RoleId.php
+│       └── ...
 ├── Infrastructure
 │   ├── Authentication
 │   │   └── JwtTokenService.php
@@ -232,6 +246,22 @@ throw new WarningException(AuthErrorCode::PERMISSION_DENIED);
 ## 操作日志
 
 跨业务操作日志放在 `src/Shared`，通过 `operation_logs` 表统一记录。
+
+操作日志由 Application Service 通过 `RecordsOperationLog` trait 记录，Controller 不直接调用 `OperationLogService`。流程：
+
+```text
+Controller -> 传递 RequestActorInfo 给 Service
+Service (RecordsOperationLog trait) -> recordOperationLog()
+-> OperationLogService::recordSubjectChange()
+-> 实体实现 OperationLogSubjectInterface
+-> operation_logs 表
+```
+
+共享 trait：
+
+```text
+src/Shared/Application/Services/Concerns/RecordsOperationLog.php
+```
 
 支持按业务域查询：
 
@@ -550,14 +580,17 @@ docker exec -w "$DOCKER_WORKDIR" "$PHP_CONTAINER" php artisan permission:scan
 
 ```text
 业务规则                         -> Domain/Entities 或 Domain/ValueObjects
-跨实体领域规则                   -> Domain/Services
+实体共享行为（trait）             -> Domain/Entities/Concerns
+ID 值对象公共接口                 -> src/Shared/Domain/ValueObjects/DomainIdInterface
 持久化接口                       -> Domain/Repositories
 领域需要的外部能力接口           -> Domain/Contracts
 应用用例编排                     -> Application/Services
 应用调用外部系统的端口           -> Application/Ports/Outbound
 查询条件                         -> Application/Queries
 写操作输入                       -> Application/Commands
+Command 共享辅助（trait）         -> Application/Commands/Concerns
 应用输出结构                     -> Application/DTOs
+操作日志记录（trait）             -> src/Shared/Application/Services/Concerns/RecordsOperationLog
 Eloquent Model                   -> Infrastructure/Persistence/Eloquent/Models
 Repository 实现                  -> Infrastructure/Persistence/Eloquent/Repositories
 JWT、Casbin、Hash、支付、短信等实现 -> Infrastructure/*

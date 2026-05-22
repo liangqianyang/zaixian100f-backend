@@ -15,7 +15,10 @@ use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Tests\Support\FakeTransactionManager;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\NullLogger;
+use Shared\Application\Services\OperationLogService;
 use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\Repositories\OperationLogRepositoryInterface;
 use Tests\TestCase;
 
 class PermissionServiceTest extends TestCase
@@ -31,7 +34,12 @@ class PermissionServiceTest extends TestCase
         parent::setUp();
         $this->repository = $this->createMock(PermissionRepositoryInterface::class);
         $this->menuRepository = $this->createMock(MenuRepositoryInterface::class);
-        $this->service = new PermissionService($this->repository, $this->menuRepository, new FakeTransactionManager);
+        $this->service = new PermissionService(
+            $this->repository,
+            $this->menuRepository,
+            new FakeTransactionManager,
+            new OperationLogService($this->createMock(OperationLogRepositoryInterface::class), new NullLogger)
+        );
     }
 
     /**
@@ -151,6 +159,19 @@ class PermissionServiceTest extends TestCase
      */
     public function test_delete_permission_successfully(): void
     {
+        $permission = new Permission(
+            '待删除权限',
+            'delete:permission',
+            new MenuId(1),
+            '',
+            Permission::TYPE_API,
+            '',
+            '',
+            0,
+            new Status(Status::ENABLED)
+        );
+
+        $this->repository->method('findById')->willReturn($permission);
         $this->repository->method('delete')->willReturn(true);
 
         $result = $this->service->delete(1);

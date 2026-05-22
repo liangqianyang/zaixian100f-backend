@@ -16,7 +16,10 @@ use Modules\System\Domain\ValueObjects\UserId;
 use Modules\System\Tests\Support\FakePasswordHasher;
 use Modules\System\Tests\Support\FakeTransactionManager;
 use PHPUnit\Framework\MockObject\MockObject;
+use Psr\Log\NullLogger;
+use Shared\Application\Services\OperationLogService;
 use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\Repositories\OperationLogRepositoryInterface;
 use Tests\TestCase;
 
 class AdminUserServiceTest extends TestCase
@@ -39,7 +42,8 @@ class AdminUserServiceTest extends TestCase
             $this->repository,
             $this->policySynchronizer,
             $this->passwordHasher,
-            new FakeTransactionManager
+            new FakeTransactionManager,
+            new OperationLogService($this->createMock(OperationLogRepositoryInterface::class), new NullLogger)
         );
     }
 
@@ -141,7 +145,7 @@ class AdminUserServiceTest extends TestCase
             ->willReturn($existingUser);
 
         $this->repository->method('existsByUsername')->willReturn(false);
-        $this->repository->method('save')->willReturn($existingUser);
+        $this->repository->method('save')->willReturnCallback(fn (AdminUser $user): AdminUser => $user);
 
         $result = $this->service->update(1, UpdateAdminUserCommand::fromArray([
             'realname' => '新名称',
@@ -195,7 +199,7 @@ class AdminUserServiceTest extends TestCase
         $existingUser->setId(new UserId(1));
 
         $this->repository->method('findById')->willReturn($existingUser);
-        $this->repository->method('save')->willReturn($existingUser);
+        $this->repository->method('save')->willReturnCallback(fn (AdminUser $user): AdminUser => $user);
 
         $result = $this->service->update(1, UpdateAdminUserCommand::fromArray(['status' => Status::DISABLED]));
 
@@ -207,6 +211,14 @@ class AdminUserServiceTest extends TestCase
      */
     public function test_delete_user(): void
     {
+        $user = new AdminUser('deleteuser', Password::fromPlainText('password123', $this->passwordHasher));
+        $user->setId(new UserId(1));
+
+        $this->repository->expects($this->once())
+            ->method('findById')
+            ->with(1)
+            ->willReturn($user);
+
         $this->policySynchronizer->expects($this->once())
             ->method('clearUserRoles')
             ->with(1);

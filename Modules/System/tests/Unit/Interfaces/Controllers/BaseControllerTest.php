@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\System\Tests\Unit\Interfaces\Controllers;
 
 use Illuminate\Http\JsonResponse;
-use InvalidArgumentException;
 use Modules\System\Interfaces\Controllers\BaseController;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
 use Shared\Domain\Exceptions\ErrorCodeInterface;
@@ -29,11 +28,6 @@ class TestController extends BaseController
         int $httpStatus = 400
     ): JsonResponse {
         return $this->error($code, $message, $data, $httpStatus);
-    }
-
-    public function testInvalidArgumentError(InvalidArgumentException $exception): JsonResponse
-    {
-        return $this->invalidArgumentError($exception);
     }
 
     public function testFail(ErrorCodeInterface $code, ?string $message = null, mixed $data = null): never
@@ -145,15 +139,6 @@ class BaseControllerTest extends TestCase
 
         $content = json_decode($response->getContent(), true);
         $this->assertEquals($data, $content['data']);
-    }
-
-    public function test_invalid_argument_error_uses_structured_error_code(): void
-    {
-        $response = $this->controller->testInvalidArgumentError(new InvalidArgumentException('菜单编码已存在'));
-
-        $content = json_decode($response->getContent(), true);
-        $this->assertEquals(SystemErrorCode::DATA_ALREADY_EXISTS->getCode(), $content['code']);
-        $this->assertEquals('菜单编码已存在', $content['message']);
     }
 
     /**

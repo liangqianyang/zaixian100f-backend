@@ -110,10 +110,13 @@ Domain 是业务核心，不关心 Laravel，不关心数据库，不关心 HTTP
 Domain
   Contracts
   Entities
+    Concerns         <- 实体共享 trait（HasIdentity、HasStatusToggle 等）
   Events
   Repositories
   ValueObjects
 ```
+
+ID 值对象公共接口位于共享层：`src/Shared/Domain/ValueObjects/DomainIdInterface.php`
 
 什么时候放 `Entities`：
 
@@ -188,12 +191,15 @@ Application 是用例编排层。它负责“把事情串起来”，但不直�
 ```text
 Application
   Commands
+    Concerns         <- Command 共享辅助 trait（ParsesNullableFields）
   DTOs
   Ports
     Outbound
   Queries
   Services
 ```
+
+`src/Shared/Application/Services/Concerns/` 下放跨模块共享的 Service trait（如 `RecordsOperationLog`）。
 
 什么时候放 `Services`：
 
@@ -672,32 +678,46 @@ changed_values  = 字段差异
 docs/global-error-codes-and-operation-logs.md
 ```
 
-Controller 不应该到处手写 `RecordOperationLogCommand`，也不应该给每个实体新增一个 `recordXxx()` 方法。正确做法是：
+Controller 不应该到处手写 `RecordOperationLogCommand`，也不应该给每个实体新增一个 `recordXxx()` 方法。操作日志由 Application Service 通过 `RecordsOperationLog` trait 记录，Controller 只负责传递操作人信息。
 
 ```text
 Controller
--> Shared ResolvesRequestActorInfo
+-> ResolvesRequestActorInfo 获取 requestActorInfo
+-> 传递给 Application Service 方法参数
+
+Application Service (RecordsOperationLog trait)
+-> recordOperationLog()
 -> OperationLogService::recordSubjectChange()
 -> 实体实现 OperationLogSubjectInterface
 -> operation_logs 表
 ```
 
-需要记录日志的实体实现：
+核心文件：
 
 ```text
+src/Shared/Application/Services/Concerns/RecordsOperationLog.php
 src/Shared/Domain/OperationLogs/OperationLogSubjectInterface.php
 src/Shared/Interfaces/Controllers/Concerns/ResolvesRequestActorInfo.php
 ```
 
-例如角色更新时，Controller 只传递前后实体和请求来源信息：
+`RecordsOperationLog` trait 要求使用方实现 `getOperationLogService(): OperationLogService` 方法，避免魔术属性访问。
+
+例如角色更新时，Controller 只传递操作人信息：
 
 ```php
-$this->operationLogService->recordSubjectChange(
-    OperationAction::UPDATE,
-    $before,
-    $role,
+// Controller
+$role = $this->roleService->update(
+    $id,
+    UpdateRoleCommand::fromArray($request->validated()),
     $this->requestActorInfo($request)
 );
+```
+
+Service 内部通过 trait 记录日志：
+
+```php
+// RoleService（使用 RecordsOperationLog trait）
+$this->recordOperationLog(OperationAction::UPDATE, $before, $role, $requestInfo);
 ```
 
 实体字段快照、`business_type`、`target_type`、显示名称都由实体的 `operationLog...` 方法提供。后续课程、题库、订单、支付实体按同一个接口实现，不新增一堆 `recordCourse()`、`recordOrder()` 方法。
@@ -789,54 +809,560 @@ php artisan audit:logs:prune --days=180 --type=all
 
 ## 开发新接口示例
 
-以新增课程列表接口为例。
+以新增课程管理为例，完整演示从 Entity 到 Controller 的 CRUD 全链路。可参考现有 `Modules/System` 中的 `Role` 模块。
 
-### 1. Domain
+### 1. Domain — 值对象
+
+每个实体需要自己的 ID 值对象，实现 `DomainIdInterface`：
+
+```text
+Modules/Course/app/Domain/ValueObjects/CourseId.php
+```
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Course\Domain\ValueObjects;
+
+final readonly class CourseId implements DomainIdInterface
+{
+    public function __construct(
+        private int $value
+    ) {
+        if ($value <= 0) {
+            throw new \InvalidArgumentException('课程ID必须大于0');
+        }
+    }
+
+    public function getValue(): int
+    {
+        return $this->value;
+    }
+
+    public function equals(CourseId $other): bool
+    {
+        return $this->value === $other->value;
+    }
+
+    public function __toString(): string
+    {
+        return (string) $this->value;
+    }
+}
+```
+
+其他值对象（如 `Money`、`CourseStatus`）按需创建，放在 `Domain/ValueObjects/` 下。
+
+### 2. Domain — 实体
+
+实体通过 trait 组合共享行为，需要：
+
+- `ENTITY_LABEL` 常量：供 `HasIdentity` trait 生成可读的错误消息
+- `use` 四个 Concerns trait
+- 实现 `OperationLogSubjectInterface` 的剩余方法（`operationLogBusinessType` 等）
 
 ```text
 Modules/Course/app/Domain/Entities/Course.php
+```
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Course\Domain\Entities;
+
+use DateTimeImmutable;
+use Modules\Course\Domain\ValueObjects\CourseId;
+use Modules\System\Domain\Entities\Concerns\AssertsNotBlank;
+use Modules\System\Domain\Entities\Concerns\HasIdentity;
+use Modules\System\Domain\Entities\Concerns\HasStatusToggle;
+use Shared\Domain\OperationLogs\BusinessDomain;
+use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
+
+class Course implements OperationLogSubjectInterface
+{
+    use AssertsNotBlank;
+    use HasIdentity;
+    use HasStatusToggle;
+
+    // HasIdentity::setId() 抛异常时用这个 label
+    protected const string ENTITY_LABEL = '课程';
+
+    private ?CourseId $id = null;
+    private string $name;
+    private int $price;
+    private ?DateTimeImmutable $createdAt = null;
+    private ?DateTimeImmutable $updatedAt = null;
+
+    public function __construct(string $name, int $price = 0)
+    {
+        self::assertNotBlank($name, '课程名称');
+        $this->name = $name;
+        $this->price = $price;
+        $this->status = Status::enabled();
+    }
+
+    public function getId(): ?CourseId { return $this->id; }
+    // getName, setName, getPrice, setPrice ...
+    // getCreatedAt, setCreatedAt, getUpdatedAt, setUpdatedAt ...
+
+    // OperationLogSubjectInterface — 业务域
+    public function operationLogBusinessDomain(): BusinessDomain
+    {
+        return BusinessDomain::COURSE; // 需要在枚举中新增
+    }
+
+    // OperationLogSubjectInterface — 实体特有的方法
+    public function operationLogBusinessType(): string { return 'course'; }
+    public function operationLogTargetType(): string { return 'course'; }
+    public function operationLogTargetLabel(): string { return '课程'; }
+    public function operationLogTargetName(): string { return $this->name; }
+    public function operationLogValues(): array
+    {
+        return [
+            'name' => $this->name,
+            'price' => $this->price,
+            'status' => $this->status->getValue(),
+        ];
+    }
+}
+```
+
+trait 说明：
+
+```text
+HasIdentity            — setId() 带不可变守卫，依赖 DomainIdInterface
+HasStatusToggle        — enable()、disable()、applyStatus(int)、isEnabled()
+AssertsNotBlank        — assertNotBlank(string $value, string $field)
+SystemOperationLogSubject — operationLogBusinessDomain() 返回 SYSTEM、operationLogTargetId()
+```
+
+注意：`SystemOperationLogSubject` 只适用于 System 模块的实体。课程模块需要自己实现 `operationLogBusinessDomain()` 返回 `BusinessDomain::COURSE`，但 `operationLogTargetId()` 的逻辑相同，可以创建一个 `CourseOperationLogSubject` trait 或直接在实体中实现。
+
+### 3. Domain — 仓储接口
+
+只声明持久化能力，不写 Eloquent：
+
+```text
 Modules/Course/app/Domain/Repositories/CourseRepositoryInterface.php
 ```
 
-### 2. Infrastructure
+```php
+interface CourseRepositoryInterface
+{
+    public function findById(int $id): ?Course;
+    public function save(Course $course): Course;
+    public function delete(int $id): bool;
+    public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array;
+}
+```
+
+### 4. Infrastructure — Model 和 Repository
+
+Eloquent Model 只做数据库映射，不包含业务逻辑：
 
 ```text
 Modules/Course/app/Infrastructure/Persistence/Eloquent/Models/CourseModel.php
+```
+
+Repository 实现 `CourseRepositoryInterface`，负责 Model ↔ Entity 转换：
+
+```text
 Modules/Course/app/Infrastructure/Persistence/Eloquent/Repositories/CourseRepository.php
 ```
 
-### 3. Application
+Repository 的 `save()` 用 `whereKey($id)->update($data)` 代替 `find() + update()`，避免重复查询。`toEntity()` 方法负责把 Model 转成领域实体，包括调用 `$entity->setId(new CourseId($model->id))`。
 
-简单查询可以先用 Service：
+### 5. Application — Command
+
+**Create Command**：所有必填字段直接声明类型，`fromArray()` 做类型转换。
+
+```text
+Modules/Course/app/Application/Commands/CreateCourseCommand.php
+```
+
+```php
+readonly class CreateCourseCommand
+{
+    public function __construct(
+        public string $name,
+        public int $price = 0,
+        public int $status = Status::ENABLED,
+    ) {}
+
+    public static function fromArray(array $data): self
+    {
+        return new self(
+            name: (string) $data['name'],
+            price: (int) ($data['price'] ?? 0),
+            status: (int) ($data['status'] ?? Status::ENABLED),
+        );
+    }
+}
+```
+
+**Update Command**：每个可更新字段配一个 `has*` 布尔标记，用 `ParsesNullableFields` trait。
+
+```text
+Modules/Course/app/Application/Commands/UpdateCourseCommand.php
+```
+
+```php
+use Modules\System\Application\Commands\Concerns\ParsesNullableFields;
+
+readonly class UpdateCourseCommand
+{
+    use ParsesNullableFields;
+
+    public function __construct(
+        public ?string $name = null,
+        public bool $hasName = false,
+        public ?int $price = null,
+        public bool $hasPrice = false,
+        public ?int $status = null,
+        public bool $hasStatus = false,
+    ) {}
+
+    public static function fromArray(array $data): self
+    {
+        return new self(
+            name: self::nullableString($data, 'name'),
+            hasName: array_key_exists('name', $data),
+            price: self::nullableInt($data, 'price'),
+            hasPrice: array_key_exists('price', $data),
+            status: self::nullableInt($data, 'status'),
+            hasStatus: array_key_exists('status', $data),
+        );
+    }
+}
+```
+
+`has*` 标记的作用：区分"客户端没有发送这个字段"和"客户端发送了 null"。`ParsesNullableFields` 提供 `nullableString()`、`nullableInt()`、`nullableBool()` 三个辅助方法，统一处理 null 语义。
+
+### 6. Application — Service
+
+Service 使用 `RecordsOperationLog` trait 记录操作日志，写方法必须：
+
+- 接受 `?RequestActorInfo $requestInfo = null` 作为最后一个参数
+- 用 `$this->transactionManager->run(...)` 包裹写操作
+- update 时用 `clone $before` 创建可修改副本，保留原实体作为日志快照
+- 实现 `getOperationLogService()` 返回注入的实例
 
 ```text
 Modules/Course/app/Application/Services/CourseService.php
 ```
 
-如果查询条件变多，再加：
+```php
+readonly class CourseService
+{
+    use RecordsOperationLog;
 
-```text
-Modules/Course/app/Application/Queries/ListCoursesQuery.php
-Modules/Course/app/Application/DTOs/CourseListItemDTO.php
+    public function __construct(
+        private CourseRepositoryInterface $courseRepository,
+        private TransactionManagerInterface $transactionManager,
+        private OperationLogService $operationLogService,
+    ) {}
+
+    public function create(CreateCourseCommand $command, ?RequestActorInfo $requestInfo = null): Course
+    {
+        return $this->transactionManager->run(function () use ($command, $requestInfo): Course {
+            $course = new Course($command->name, $command->price);
+            $course = $this->courseRepository->save($course);
+
+            $this->recordOperationLog(OperationAction::CREATE, null, $course, $requestInfo);
+
+            return $course;
+        });
+    }
+
+    public function update(int $id, UpdateCourseCommand $command, ?RequestActorInfo $requestInfo = null): Course
+    {
+        return $this->transactionManager->run(function () use ($id, $command, $requestInfo): Course {
+            $before = $this->courseRepository->findById($id);
+            if ($before === null) {
+                throw BusinessException::notFound('课程不存在');
+            }
+
+            // clone 保留 before 快照，修改副本
+            $course = clone $before;
+
+            if ($command->hasName) {
+                $course->setName($command->name ?? '');
+            }
+            if ($command->hasPrice && $command->price !== null) {
+                $course->setPrice($command->price);
+            }
+            if ($command->hasStatus && $command->status !== null) {
+                $course->applyStatus($command->status);
+            }
+
+            $course = $this->courseRepository->save($course);
+            $this->recordOperationLog(OperationAction::UPDATE, $before, $course, $requestInfo);
+
+            return $course;
+        });
+    }
+
+    public function delete(int $id, ?RequestActorInfo $requestInfo = null): bool
+    {
+        return $this->transactionManager->run(function () use ($id, $requestInfo): bool {
+            $before = $this->courseRepository->findById($id);
+            if ($before === null) {
+                throw BusinessException::notFound('课程不存在');
+            }
+
+            $deleted = $this->courseRepository->delete($id);
+            if ($deleted) {
+                $this->recordOperationLog(OperationAction::DELETE, $before, null, $requestInfo);
+            }
+
+            return $deleted;
+        });
+    }
+
+    public function findById(int $id): ?Course
+    {
+        return $this->courseRepository->findById($id);
+    }
+
+    public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array
+    {
+        return $this->courseRepository->paginate($filters, $page, $perPage);
+    }
+
+    protected function getOperationLogService(): OperationLogService
+    {
+        return $this->operationLogService;
+    }
+}
 ```
 
-### 4. Interfaces
+### 7. Interfaces — Controller
+
+Controller 只做 HTTP 输入输出转换，不直接操作 Repository 或 `OperationLogService`。
 
 ```text
 Modules/Course/app/Interfaces/Controllers/CourseController.php
-Modules/Course/app/Interfaces/Requests/ListCourseRequest.php
-Modules/Course/app/Interfaces/Resources/CourseResource.php
 ```
 
-Controller 示例：
+```php
+class CourseController extends BaseController
+{
+    use ResolvesRequestActorInfo;
+
+    public function __construct(
+        private readonly CourseService $courseService
+    ) {}
+
+    #[Permission(code: 'course:list', name: '课程列表', menuCode: 'course')]
+    public function index(Request $request): JsonResponse
+    {
+        $result = $this->courseService->paginate($request->only(['name', 'status']),
+            (int) $request->input('page', 1), (int) $request->input('per_page', 15));
+
+        $data = array_map(fn ($c) => new CourseResource($c), $result['data']);
+
+        return $this->paginate($data, $result['total'],
+            (int) $request->input('page', 1), (int) $request->input('per_page', 15));
+    }
+
+    #[Permission(code: 'course:show', name: '课程详情', menuCode: 'course')]
+    public function show(Request $request, int $id): JsonResponse
+    {
+        $course = $this->courseService->findById($id);
+        if ($course === null) {
+            return $this->error(CourseErrorCode::COURSE_NOT_FOUND, httpStatus: 404);
+        }
+
+        return $this->success(new CourseResource($course));
+    }
+
+    #[Permission(code: 'course:create', name: '创建课程', menuCode: 'course')]
+    public function store(StoreCourseRequest $request): JsonResponse
+    {
+        $course = $this->courseService->create(
+            CreateCourseCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
+
+        return $this->success(new CourseResource($course), '创建成功');
+    }
+
+    #[Permission(code: 'course:update', name: '更新课程', menuCode: 'course')]
+    public function update(UpdateCourseRequest $request, int $id): JsonResponse
+    {
+        $course = $this->courseService->update(
+            $id,
+            UpdateCourseCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
+
+        return $this->success(new CourseResource($course), '更新成功');
+    }
+
+    #[Permission(code: 'course:delete', name: '删除课程', menuCode: 'course')]
+    public function destroy(Request $request, int $id): JsonResponse
+    {
+        $result = $this->courseService->delete($id, $this->requestActorInfo($request));
+        if (! $result) {
+            return $this->error(CourseErrorCode::COURSE_STATUS_INVALID, '删除失败');
+        }
+
+        return $this->success(null, '删除成功');
+    }
+}
+```
+
+Controller 要点：
+- 继承 `BaseController`，使用 `success()`、`error()`、`paginate()` 返回统一格式
+- `use ResolvesRequestActorInfo` 提供 `$this->requestActorInfo($request)`
+- 每个方法加 `#[Permission]` 注解，运行 `permission:scan` 后自动录入权限表
+- Request 验证类放 `Interfaces/Requests/`，Resource 输出类放 `Interfaces/Resources/`
+
+### 8. 模块接入 — ServiceProvider
+
+新模块必须创建 ServiceProvider，完成接口绑定：
+
+```text
+Modules/Course/app/Providers/CourseServiceProvider.php
+```
 
 ```php
-public function index(ListCourseRequest $request): JsonResponse
+class CourseServiceProvider extends ServiceProvider
 {
-    $result = $this->courseService->paginate($request->validated());
+    public function boot(): void
+    {
+        $this->loadMigrationsFrom(module_path('Course', 'database/migrations'));
+    }
 
-    return $this->success(CourseResource::collection($result['data']));
+    public function register(): void
+    {
+        $this->app->register(RouteServiceProvider::class);
+
+        // 仓储绑定
+        $this->app->bind(CourseRepositoryInterface::class, CourseRepository::class);
+    }
 }
+```
+
+路由注册：
+
+```text
+Modules/Course/app/Providers/RouteServiceProvider.php
+Modules/Course/routes/api.php
+```
+
+```php
+// routes/api.php
+use Illuminate\Support\Facades\Route;
+
+Route::middleware(['admin.permission'])->group(function () {
+    Route::apiResource('courses', CourseController::class);
+});
+```
+
+### 9. 异常处理
+
+异常在 `bootstrap/app.php` 统一处理，Controller 和 Service 不需要 catch：
+
+```text
+BusinessException (WarningException/ErrorException)
+  -> bootstrap/app.php 渲染 JSON 响应，HTTP 状态码由异常决定
+
+ValidationException (Laravel 表单验证失败)
+  -> bootstrap/app.php 渲染 422 JSON，包含字段错误明细
+
+\InvalidArgumentException (来自 Modules\ 或 Shared\ 命名空间)
+  -> bootstrap/app.php 渲染 400 JSON，错误码 PARAM_INVALID
+```
+
+Service 中使用 `BusinessException` 快捷方法：
+
+```php
+throw BusinessException::notFound('课程不存在');     // Warning 级，返回实体不存在的错误码
+throw BusinessException::alreadyExists('课程名称已存在'); // Warning 级，返回数据已存在的错误码
+throw new WarningException(CourseErrorCode::COURSE_STATUS_INVALID); // 自定义错误码
+```
+
+Entity 中用 `AssertsNotBlank` trait 抛 `\InvalidArgumentException`，由全局处理器自动转 400：
+
+```php
+self::assertNotBlank($name, '课程名称'); // name 为空时抛 InvalidArgumentException
+```
+
+### 10. 测试
+
+测试文件放在 `Modules/Course/tests/` 下：
+
+```text
+tests/Unit/Domain/Entities/CourseTest.php          — 测试实体业务规则
+tests/Unit/Application/Services/CourseServiceTest.php — 测试 Service 用例编排
+tests/Feature/CourseControllerTest.php              — HTTP 端到端测试
+```
+
+Service 测试示例：
+
+```php
+class CourseServiceTest extends TestCase
+{
+    private CourseRepositoryInterface&MockObject $repo;
+    private TransactionManagerInterface&MockObject $tx;
+    private OperationLogService&MockObject $logService;
+    private CourseService $service;
+
+    protected function setUp(): void
+    {
+        $this->repo = $this->createMock(CourseRepositoryInterface::class);
+        $this->tx = $this->createMock(TransactionManagerInterface::class);
+        $this->logService = $this->createMock(OperationLogService::class);
+
+        // 让事务管理器直接执行闭包
+        $this->tx->method('run')->willReturnCallback(fn (\Closure $c) => $c());
+
+        $this->service = new CourseService($this->repo, $this->tx, $this->logService);
+    }
+
+    public function test_create_course(): void
+    {
+        $command = new CreateCourseCommand(name: '数学');
+        $this->repo->expects($this->once())->method('save')->willReturnCallback(
+            function (Course $course): Course {
+                $course->setId(new CourseId(1));
+                return $course;
+            }
+        );
+
+        $course = $this->service->create($command);
+
+        $this->assertEquals('数学', $course->getName());
+    }
+}
+```
+
+Controller 测试示例：
+
+```php
+class CourseControllerTest extends TestCase
+{
+    public function test_store_course(): void
+    {
+        $this->postJson('/api/admin/courses', [
+            'name' => '数学',
+            'price' => 100,
+        ])->assertStatus(200)
+          ->assertJson(['code' => 0]);
+    }
+}
+```
+
+运行测试：
+
+```bash
+./vendor/bin/phpunit --testsuite Unit
+./vendor/bin/phpunit
 ```
 
 ## 常见错误
@@ -913,7 +1439,7 @@ Infrastructure/Security/LaravelPasswordHasher.php
 
 ```text
 业务用例编排       -> Application/Services
-纯领域规则         -> Domain/Services
+实体共享行为       -> Domain/Entities/Concerns（trait）
 外部技术实现       -> Infrastructure/*
 外部能力接口       -> Application/Ports/Outbound 或 Domain/Contracts
 HTTP/CLI 入口      -> Interfaces/*

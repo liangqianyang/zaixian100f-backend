@@ -5,16 +5,23 @@ declare(strict_types=1);
 namespace Modules\System\Domain\Entities;
 
 use DateTimeImmutable;
+use Modules\System\Domain\Entities\Concerns\AssertsNotBlank;
+use Modules\System\Domain\Entities\Concerns\HasIdentity;
+use Modules\System\Domain\Entities\Concerns\HasStatusToggle;
+use Modules\System\Domain\Entities\Concerns\SystemOperationLogSubject;
 use Modules\System\Domain\ValueObjects\RoleId;
 use Modules\System\Domain\ValueObjects\Status;
-use Shared\Domain\OperationLogs\BusinessDomain;
 use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
 
-/**
- * 角色实体
- */
 class Role implements OperationLogSubjectInterface
 {
+    use AssertsNotBlank;
+    use HasIdentity;
+    use HasStatusToggle;
+    use SystemOperationLogSubject;
+
+    protected const string ENTITY_LABEL = '角色';
+
     private ?RoleId $id = null;
 
     private string $name;
@@ -29,7 +36,7 @@ class Role implements OperationLogSubjectInterface
 
     private ?DateTimeImmutable $updatedAt = null;
 
-    /** @var array<int> 权限ID列表 */
+    /** @var array<int> */
     private array $permissionIds = [];
 
     public function __construct(
@@ -38,7 +45,7 @@ class Role implements OperationLogSubjectInterface
         int $sort = 0,
         ?Status $status = null
     ) {
-        $this->assertNotBlank($name, '角色名称');
+        self::assertNotBlank($name, '角色名称');
 
         $this->name = $name;
         $this->description = $description;
@@ -51,15 +58,6 @@ class Role implements OperationLogSubjectInterface
         return $this->id;
     }
 
-    public function setId(RoleId $id): void
-    {
-        if ($this->id !== null) {
-            throw new \LogicException('角色ID不能重复设置');
-        }
-
-        $this->id = $id;
-    }
-
     public function getName(): string
     {
         return $this->name;
@@ -67,7 +65,7 @@ class Role implements OperationLogSubjectInterface
 
     public function setName(string $name): void
     {
-        $this->assertNotBlank($name, '角色名称');
+        self::assertNotBlank($name, '角色名称');
 
         $this->name = $name;
     }
@@ -95,21 +93,6 @@ class Role implements OperationLogSubjectInterface
     public function getStatus(): Status
     {
         return $this->status;
-    }
-
-    public function enable(): void
-    {
-        $this->status = Status::enabled();
-    }
-
-    public function disable(): void
-    {
-        $this->status = Status::disabled();
-    }
-
-    public function isEnabled(): bool
-    {
-        return $this->status->isEnabled();
     }
 
     public function getCreatedAt(): ?DateTimeImmutable
@@ -148,11 +131,6 @@ class Role implements OperationLogSubjectInterface
         $this->permissionIds = $permissionIds;
     }
 
-    public function operationLogBusinessDomain(): BusinessDomain
-    {
-        return BusinessDomain::SYSTEM;
-    }
-
     public function operationLogBusinessType(): string
     {
         return 'role';
@@ -166,11 +144,6 @@ class Role implements OperationLogSubjectInterface
     public function operationLogTargetLabel(): string
     {
         return '角色';
-    }
-
-    public function operationLogTargetId(): ?string
-    {
-        return $this->id === null ? null : (string) $this->id->getValue();
     }
 
     public function operationLogTargetName(): string
@@ -190,12 +163,5 @@ class Role implements OperationLogSubjectInterface
             'status' => $this->status->getValue(),
             'permission_ids' => $this->permissionIds,
         ];
-    }
-
-    private function assertNotBlank(string $value, string $field): void
-    {
-        if (trim($value) === '') {
-            throw new \InvalidArgumentException($field.'不能为空');
-        }
     }
 }

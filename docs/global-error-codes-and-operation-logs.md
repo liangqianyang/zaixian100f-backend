@@ -150,7 +150,13 @@ src/Shared/Domain/OperationLogs/BusinessTypeLabel.php
 
 ### 记录示例
 
-Controller 不要直接拼 `RecordOperationLogCommand`。需要记录日志的业务对象实现 `OperationLogSubjectInterface`，统一由 `OperationLogService::recordSubjectChange()` 记录。
+操作日志由 Application Service 通过 `RecordsOperationLog` trait 记录，Controller 不直接调用 `OperationLogService`。需要记录日志的业务对象实现 `OperationLogSubjectInterface`。
+
+核心 trait：
+
+```text
+src/Shared/Application/Services/Concerns/RecordsOperationLog.php
+```
 
 实体需要提供：
 
@@ -164,15 +170,22 @@ operationLogTargetName      目标名称
 operationLogValues          字段快照
 ```
 
+其中 `operationLogBusinessDomain()` 和 `operationLogTargetId()` 可通过 `SystemOperationLogSubject`（或后续模块的同名 trait）自动提供，实体只需实现剩余方法。
+
 调用示例：
 
 ```php
-$operationLogService->recordSubjectChange(
-    OperationAction::UPDATE,
-    $beforeCourse,
-    $afterCourse,
+// Controller 只传递操作人信息
+$course = $this->courseService->update(
+    $id,
+    UpdateCourseCommand::fromArray($request->validated()),
     $this->requestActorInfo($request)
 );
+```
+
+```php
+// Application Service（使用 RecordsOperationLog trait）
+$this->recordOperationLog(OperationAction::UPDATE, $beforeCourse, $course, $requestInfo);
 ```
 
 `requestActorInfo()` 由共享 Controller concern 提供：
@@ -180,6 +193,8 @@ $operationLogService->recordSubjectChange(
 ```text
 src/Shared/Interfaces/Controllers/Concerns/ResolvesRequestActorInfo.php
 ```
+
+`RecordsOperationLog` trait 要求使用方实现 `getOperationLogService(): OperationLogService` 方法，确保依赖明确。
 
 `OperationLogService` 会根据前后对象的 `operationLogValues()` 自动生成：
 

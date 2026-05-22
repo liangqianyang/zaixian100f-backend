@@ -12,9 +12,7 @@ use Modules\System\Application\Services\PermissionService;
 use Modules\System\Interfaces\Requests\StorePermissionRequest;
 use Modules\System\Interfaces\Requests\UpdatePermissionRequest;
 use Modules\System\Interfaces\Resources\Admin\PermissionResource;
-use Shared\Application\Services\OperationLogService;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
-use Shared\Domain\OperationLogs\OperationAction;
 use Shared\Interfaces\Attributes\Permission;
 use Shared\Interfaces\Controllers\Concerns\ResolvesRequestActorInfo;
 
@@ -26,8 +24,7 @@ class PermissionController extends BaseController
     use ResolvesRequestActorInfo;
 
     public function __construct(
-        private readonly PermissionService $permissionService,
-        private readonly OperationLogService $operationLogService
+        private readonly PermissionService $permissionService
     ) {}
 
     /**
@@ -88,19 +85,12 @@ class PermissionController extends BaseController
     #[Permission(code: 'system:permission:create', name: '创建权限', menuCode: 'system:permission')]
     public function store(StorePermissionRequest $request): JsonResponse
     {
-        try {
-            $permission = $this->permissionService->create(CreatePermissionCommand::fromArray($request->validated()));
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::CREATE,
-                null,
-                $permission,
-                $this->requestActorInfo($request)
-            );
+        $permission = $this->permissionService->create(
+            CreatePermissionCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
 
-            return $this->success(new PermissionResource($permission), '创建成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(new PermissionResource($permission), '创建成功');
     }
 
     /**
@@ -109,24 +99,13 @@ class PermissionController extends BaseController
     #[Permission(code: 'system:permission:update', name: '更新权限', menuCode: 'system:permission')]
     public function update(UpdatePermissionRequest $request, int $id): JsonResponse
     {
-        $before = $this->permissionService->findById($id);
-        if ($before === null) {
-            return $this->error(SystemErrorCode::DATA_NOT_FOUND, '权限不存在', httpStatus: 404);
-        }
+        $permission = $this->permissionService->update(
+            $id,
+            UpdatePermissionCommand::fromArray($request->validated()),
+            $this->requestActorInfo($request)
+        );
 
-        try {
-            $permission = $this->permissionService->update($id, UpdatePermissionCommand::fromArray($request->validated()));
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::UPDATE,
-                $before,
-                $permission,
-                $this->requestActorInfo($request)
-            );
-
-            return $this->success(new PermissionResource($permission), '更新成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(new PermissionResource($permission), '更新成功');
     }
 
     /**
@@ -135,28 +114,12 @@ class PermissionController extends BaseController
     #[Permission(code: 'system:permission:delete', name: '删除权限', menuCode: 'system:permission')]
     public function destroy(Request $request, int $id): JsonResponse
     {
-        $before = $this->permissionService->findById($id);
-        if ($before === null) {
-            return $this->error(SystemErrorCode::DATA_NOT_FOUND, '权限不存在', httpStatus: 404);
+        $result = $this->permissionService->delete($id, $this->requestActorInfo($request));
+
+        if (! $result) {
+            return $this->error(SystemErrorCode::OPERATION_FAILED, '删除失败');
         }
 
-        try {
-            $result = $this->permissionService->delete($id);
-
-            if (! $result) {
-                return $this->error(SystemErrorCode::OPERATION_FAILED, '删除失败');
-            }
-
-            $this->operationLogService->recordSubjectChange(
-                OperationAction::DELETE,
-                $before,
-                null,
-                $this->requestActorInfo($request)
-            );
-
-            return $this->success(null, '删除成功');
-        } catch (\InvalidArgumentException $e) {
-            return $this->invalidArgumentError($e);
-        }
+        return $this->success(null, '删除成功');
     }
 }

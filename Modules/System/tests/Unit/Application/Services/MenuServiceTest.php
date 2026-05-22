@@ -13,8 +13,10 @@ use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Tests\Support\FakeTransactionManager;
 use PHPUnit\Framework\MockObject\MockObject;
-use Shared\Domain\Exceptions\ErrorException;
+use Psr\Log\NullLogger;
+use Shared\Application\Services\OperationLogService;
 use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\Repositories\OperationLogRepositoryInterface;
 use Tests\TestCase;
 
 class MenuServiceTest extends TestCase
@@ -27,7 +29,11 @@ class MenuServiceTest extends TestCase
     {
         parent::setUp();
         $this->repository = $this->createMock(MenuRepositoryInterface::class);
-        $this->service = new MenuService($this->repository, new FakeTransactionManager);
+        $this->service = new MenuService(
+            $this->repository,
+            new FakeTransactionManager,
+            new OperationLogService($this->createMock(OperationLogRepositoryInterface::class), new NullLogger)
+        );
     }
 
     /**
@@ -176,6 +182,10 @@ class MenuServiceTest extends TestCase
      */
     public function test_delete_menu_successfully(): void
     {
+        $menu = new Menu('delete_menu', '待删除菜单');
+        $menu->setId(new MenuId(1));
+
+        $this->repository->method('findById')->willReturn($menu);
         $this->repository->method('hasChildren')->willReturn(false);
         $this->repository->method('delete')->willReturn(true);
 
@@ -189,9 +199,13 @@ class MenuServiceTest extends TestCase
      */
     public function test_delete_menu_fails_when_has_children(): void
     {
+        $menu = new Menu('parent_menu', '父菜单');
+        $menu->setId(new MenuId(1));
+
+        $this->repository->method('findById')->willReturn($menu);
         $this->repository->method('hasChildren')->willReturn(true);
 
-        $this->expectException(ErrorException::class);
+        $this->expectException(WarningException::class);
         $this->expectExceptionMessage('该菜单下有子菜单，无法删除');
 
         $this->service->delete(1);

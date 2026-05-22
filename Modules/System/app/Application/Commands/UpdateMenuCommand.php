@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\System\Application\Commands;
 
+use Modules\System\Application\Commands\Concerns\ParsesNullableFields;
+
 readonly class UpdateMenuCommand
 {
+    use ParsesNullableFields;
+
     public function __construct(
         public ?string $code = null,
         public bool $hasCode = false,
@@ -104,41 +108,5 @@ readonly class UpdateMenuCommand
             status: self::nullableInt($data, 'status'),
             hasStatus: array_key_exists('status', $data)
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private static function nullableString(array $data, string $key): ?string
-    {
-        if (! array_key_exists($key, $data)) {
-            return null;
-        }
-
-        return $data[$key] === null ? '' : (string) $data[$key];
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private static function nullableInt(array $data, string $key): ?int
-    {
-        if (! array_key_exists($key, $data) || $data[$key] === null) {
-            return null;
-        }
-
-        return (int) $data[$key];
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private static function nullableBool(array $data, string $key): ?bool
-    {
-        if (! array_key_exists($key, $data) || $data[$key] === null) {
-            return null;
-        }
-
-        return (bool) filter_var($data[$key], FILTER_VALIDATE_BOOL);
     }
 }

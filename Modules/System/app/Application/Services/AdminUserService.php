@@ -14,27 +14,34 @@ use Modules\System\Domain\ValueObjects\Email;
 use Modules\System\Domain\ValueObjects\Password;
 use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\Status;
+use Shared\Application\DTOs\RequestActorInfo;
+use Shared\Application\Services\Concerns\RecordsOperationLog;
+use Shared\Application\Services\OperationLogService;
 use Shared\Application\Transactions\TransactionManagerInterface;
 use Shared\Domain\Exceptions\BusinessException;
+use Shared\Domain\OperationLogs\OperationAction;
 
 /**
  * 后台用户应用服务
  */
 readonly class AdminUserService
 {
+    use RecordsOperationLog;
+
     public function __construct(
         private AdminUserRepositoryInterface $adminUserRepository,
         private PolicySynchronizerInterface $policySynchronizer,
         private PasswordHasherInterface $passwordHasher,
-        private TransactionManagerInterface $transactionManager
+        private TransactionManagerInterface $transactionManager,
+        private OperationLogService $operationLogService
     ) {}
 
     /**
      * 创建用户
      */
-    public function create(CreateAdminUserCommand $command): AdminUser
+    public function create(CreateAdminUserCommand $command, ?RequestActorInfo $requestInfo = null): AdminUser
     {
-        return $this->transactionManager->run(function () use ($command): AdminUser {
+        return $this->transactionManager->run(function () use ($command, $requestInfo): AdminUser {
             if ($this->adminUserRepository->existsByUsername($command->username)) {
                 throw BusinessException::alreadyExists('用户名已存在');
             }
@@ -51,12 +58,14 @@ readonly class AdminUserService
 
             $user = $this->adminUserRepository->save($user);
 
-            // 分配角色
             if ($command->roleIds !== [] && $user->getId() !== null) {
                 $userId = $user->getId()->getValue();
                 $this->adminUserRepository->assignRoles($userId, $command->roleIds);
                 $this->policySynchronizer->syncUserRoles($userId, $command->roleIds);
+                $user->setRoleIds($command->roleIds);
             }
+
+            $this->recordOperationLog(OperationAction::CREATE, null, $user, $requestInfo);
 
             return $user;
         });
@@ -65,13 +74,15 @@ readonly class AdminUserService
     /**
      * 更新用户
      */
-    public function update(int $id, UpdateAdminUserCommand $command): AdminUser
+    public function update(int $id, UpdateAdminUserCommand $command, ?RequestActorInfo $requestInfo = null): AdminUser
     {
-        return $this->transactionManager->run(function () use ($id, $command): AdminUser {
-            $user = $this->adminUserRepository->findById($id);
-            if ($user === null) {
+        return $this->transactionManager->run(function () use ($id, $command, $requestInfo): AdminUser {
+            $before = $this->adminUserRepository->findById($id);
+            if ($before === null) {
                 throw BusinessException::notFound('用户不存在');
             }
+
+            $user = clone $before;
 
             if ($command->hasUsername && $command->username !== null && $this->adminUserRepository->existsByUsername($command->username, $id)) {
                 throw BusinessException::alreadyExists('用户名已存在');
@@ -98,21 +109,19 @@ readonly class AdminUserService
             }
 
             if ($command->hasStatus && $command->status !== null) {
-                if ($command->status === Status::ENABLED) {
-                    $user->enable();
-                } else {
-                    $user->disable();
-                }
+                $user->applyStatus($command->status);
             }
 
             $user = $this->adminUserRepository->save($user);
 
-            // 更新角色
             if ($command->hasRoleIds && $command->roleIds !== null && $user->getId() !== null) {
                 $userId = $user->getId()->getValue();
                 $this->adminUserRepository->assignRoles($userId, $command->roleIds);
                 $this->policySynchronizer->syncUserRoles($userId, $command->roleIds);
+                $user->setRoleIds($command->roleIds);
             }
+
+            $this->recordOperationLog(OperationAction::UPDATE, $before, $user, $requestInfo);
 
             return $user;
         });
@@ -121,12 +130,18 @@ readonly class AdminUserService
     /**
      * 删除用户
      */
-    public function delete(int $id): bool
+    public function delete(int $id, ?RequestActorInfo $requestInfo = null): bool
     {
-        return $this->transactionManager->run(function () use ($id): bool {
+        return $this->transactionManager->run(function () use ($id, $requestInfo): bool {
+            $before = $this->adminUserRepository->findById($id);
+            if ($before === null) {
+                throw BusinessException::notFound('用户不存在');
+            }
+
             $deleted = $this->adminUserRepository->delete($id);
             if ($deleted) {
                 $this->policySynchronizer->clearUserRoles($id);
+                $this->recordOperationLog(OperationAction::DELETE, $before, null, $requestInfo);
             }
 
             return $deleted;
@@ -150,5 +165,10 @@ readonly class AdminUserService
     public function paginate(array $filters = [], int $page = 1, int $perPage = 15): array
     {
         return $this->adminUserRepository->paginate($filters, $page, $perPage);
+    }
+
+    protected function getOperationLogService(): OperationLogService
+    {
+        return $this->operationLogService;
     }
 }

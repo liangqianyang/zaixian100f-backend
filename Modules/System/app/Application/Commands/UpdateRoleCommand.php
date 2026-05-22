@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\System\Application\Commands;
 
+use Modules\System\Application\Commands\Concerns\ParsesNullableFields;
+
 readonly class UpdateRoleCommand
 {
+    use ParsesNullableFields;
+
     /**
      * @param  array<int>|null  $permissionIds
      */
@@ -32,24 +36,12 @@ readonly class UpdateRoleCommand
             hasName: array_key_exists('name', $data),
             description: self::nullableString($data, 'description'),
             hasDescription: array_key_exists('description', $data),
-            sort: array_key_exists('sort', $data) && $data['sort'] !== null ? (int) $data['sort'] : null,
+            sort: self::nullableInt($data, 'sort'),
             hasSort: array_key_exists('sort', $data),
-            status: array_key_exists('status', $data) && $data['status'] !== null ? (int) $data['status'] : null,
+            status: self::nullableInt($data, 'status'),
             hasStatus: array_key_exists('status', $data),
             permissionIds: array_key_exists('permission_ids', $data) ? array_map('intval', $data['permission_ids'] ?? []) : null,
             hasPermissionIds: array_key_exists('permission_ids', $data)
         );
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     */
-    private static function nullableString(array $data, string $key): ?string
-    {
-        if (! array_key_exists($key, $data)) {
-            return null;
-        }
-
-        return $data[$key] === null ? '' : (string) $data[$key];
     }
 }

@@ -16,6 +16,7 @@ use Modules\System\Domain\ValueObjects\PermissionId;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
 use Shared\Domain\Exceptions\BusinessException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 
 /**
  * 权限仓储实现
@@ -94,6 +95,8 @@ class PermissionRepository implements PermissionRepositoryInterface
      * 保存权限（新增或更新）
      *
      * @param  Permission  $permission  权限实体
+     *
+     * @throws EntityNotFoundException
      */
     public function save(Permission $permission): Permission
     {
@@ -110,12 +113,11 @@ class PermissionRepository implements PermissionRepositoryInterface
         ];
 
         if ($permission->getId() !== null) {
-            $model = PermissionModel::find($permission->getId()->getValue());
-            if ($model === null) {
+            $id = $permission->getId()->getValue();
+            $affected = PermissionModel::query()->whereKey($id)->update($data);
+            if ($affected === 0 && ! PermissionModel::query()->whereKey($id)->exists()) {
                 throw BusinessException::notFound('权限不存在，保存失败');
             }
-
-            $model->update($data);
         } else {
             $model = PermissionModel::create($data);
             $permission->setId(new PermissionId($model->id));
@@ -130,6 +132,8 @@ class PermissionRepository implements PermissionRepositoryInterface
      * 批量保存权限
      *
      * @param  array<Permission>  $permissions  权限实体数组
+     *
+     * @throws EntityNotFoundException
      */
     public function saveMany(array $permissions): void
     {
@@ -145,19 +149,14 @@ class PermissionRepository implements PermissionRepositoryInterface
      */
     public function delete(int $id): bool
     {
-        $model = PermissionModel::find($id);
-        if ($model) {
-            $model->roles()->detach();
+        DB::table('role_permissions')->where('permission_id', $id)->delete();
 
-            $deleted = $model->delete();
-            if ($deleted) {
-                $this->invalidatePathPermissionCacheAfterCommit();
-            }
-
-            return $deleted;
+        $deleted = PermissionModel::destroy($id) > 0;
+        if ($deleted) {
+            $this->invalidatePathPermissionCacheAfterCommit();
         }
 
-        return false;
+        return $deleted;
     }
 
     /**

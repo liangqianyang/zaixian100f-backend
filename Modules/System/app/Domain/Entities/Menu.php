@@ -5,17 +5,23 @@ declare(strict_types=1);
 namespace Modules\System\Domain\Entities;
 
 use DateTimeImmutable;
+use Modules\System\Domain\Entities\Concerns\AssertsNotBlank;
+use Modules\System\Domain\Entities\Concerns\HasIdentity;
+use Modules\System\Domain\Entities\Concerns\HasStatusToggle;
+use Modules\System\Domain\Entities\Concerns\SystemOperationLogSubject;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
-use Shared\Domain\OperationLogs\BusinessDomain;
 use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
 
-/**
- * 菜单实体
- */
 class Menu implements OperationLogSubjectInterface
 {
-    // 菜单类型常量
+    use AssertsNotBlank;
+    use HasIdentity;
+    use HasStatusToggle;
+    use SystemOperationLogSubject;
+
+    protected const string ENTITY_LABEL = '菜单';
+
     public const int TYPE_MENU = 1;
 
     public const int TYPE_IFRAME = 2;
@@ -30,7 +36,6 @@ class Menu implements OperationLogSubjectInterface
 
     private int $type;
 
-    // 路由相关
     private string $routeName;
 
     private string $path;
@@ -39,20 +44,16 @@ class Menu implements OperationLogSubjectInterface
 
     private string $redirect;
 
-    // 图标相关
     private string $icon;
 
     private string $rightIcon;
 
-    // 动画相关
     private string $enterTransition;
 
     private string $leaveTransition;
 
-    // 菜单激活
     private string $activeMenu;
 
-    // 显示控制
     private bool $isShow;
 
     private bool $showParent;
@@ -63,12 +64,10 @@ class Menu implements OperationLogSubjectInterface
 
     private bool $isAffix;
 
-    // iframe 相关
     private string $iframeUrl;
 
     private bool $iframeLoading;
 
-    // 排序与状态
     private int $sort;
 
     private Status $status;
@@ -77,7 +76,7 @@ class Menu implements OperationLogSubjectInterface
 
     private ?DateTimeImmutable $updatedAt = null;
 
-    /** @var Menu[] 子菜单 */
+    /** @var Menu[] */
     private array $children = [];
 
     public function __construct(
@@ -104,8 +103,8 @@ class Menu implements OperationLogSubjectInterface
         int $sort = 99,
         ?Status $status = null
     ) {
-        $this->assertNotBlank($code, '菜单编码');
-        $this->assertNotBlank($name, '菜单名称');
+        self::assertNotBlank($code, '菜单编码');
+        self::assertNotBlank($name, '菜单名称');
 
         $this->code = $code;
         $this->name = $name;
@@ -136,15 +135,6 @@ class Menu implements OperationLogSubjectInterface
         return $this->id;
     }
 
-    public function setId(MenuId $id): void
-    {
-        if ($this->id !== null) {
-            throw new \LogicException('菜单ID不能重复设置');
-        }
-
-        $this->id = $id;
-    }
-
     public function getParentId(): MenuId
     {
         return $this->parentId;
@@ -162,7 +152,7 @@ class Menu implements OperationLogSubjectInterface
 
     public function setCode(string $code): void
     {
-        $this->assertNotBlank($code, '菜单编码');
+        self::assertNotBlank($code, '菜单编码');
 
         $this->code = $code;
     }
@@ -174,7 +164,7 @@ class Menu implements OperationLogSubjectInterface
 
     public function setName(string $name): void
     {
-        $this->assertNotBlank($name, '菜单名称');
+        self::assertNotBlank($name, '菜单名称');
 
         $this->name = $name;
     }
@@ -239,7 +229,6 @@ class Menu implements OperationLogSubjectInterface
         return $this->type === self::TYPE_IFRAME;
     }
 
-    // 路由相关
     public function getRouteName(): string
     {
         return $this->routeName;
@@ -260,7 +249,6 @@ class Menu implements OperationLogSubjectInterface
         $this->redirect = $redirect;
     }
 
-    // 图标相关
     public function getRightIcon(): string
     {
         return $this->rightIcon;
@@ -271,7 +259,6 @@ class Menu implements OperationLogSubjectInterface
         $this->rightIcon = $rightIcon;
     }
 
-    // 动画相关
     public function getEnterTransition(): string
     {
         return $this->enterTransition;
@@ -292,7 +279,6 @@ class Menu implements OperationLogSubjectInterface
         $this->leaveTransition = $leaveTransition;
     }
 
-    // 菜单激活
     public function getActiveMenu(): string
     {
         return $this->activeMenu;
@@ -303,7 +289,6 @@ class Menu implements OperationLogSubjectInterface
         $this->activeMenu = $activeMenu;
     }
 
-    // 显示控制
     public function getIsShow(): bool
     {
         return $this->isShow;
@@ -354,7 +339,6 @@ class Menu implements OperationLogSubjectInterface
         $this->isAffix = $isAffix;
     }
 
-    // iframe 相关
     public function getIframeUrl(): string
     {
         return $this->iframeUrl;
@@ -378,21 +362,6 @@ class Menu implements OperationLogSubjectInterface
     public function getStatus(): Status
     {
         return $this->status;
-    }
-
-    public function enable(): void
-    {
-        $this->status = Status::enabled();
-    }
-
-    public function disable(): void
-    {
-        $this->status = Status::disabled();
-    }
-
-    public function isEnabled(): bool
-    {
-        return $this->status->isEnabled();
     }
 
     public function isRoot(): bool
@@ -441,11 +410,6 @@ class Menu implements OperationLogSubjectInterface
         $this->children[] = $child;
     }
 
-    public function operationLogBusinessDomain(): BusinessDomain
-    {
-        return BusinessDomain::SYSTEM;
-    }
-
     public function operationLogBusinessType(): string
     {
         return 'menu';
@@ -459,11 +423,6 @@ class Menu implements OperationLogSubjectInterface
     public function operationLogTargetLabel(): string
     {
         return '菜单';
-    }
-
-    public function operationLogTargetId(): ?string
-    {
-        return $this->id === null ? null : (string) $this->id->getValue();
     }
 
     public function operationLogTargetName(): string
@@ -489,12 +448,5 @@ class Menu implements OperationLogSubjectInterface
             'sort' => $this->sort,
             'status' => $this->status->getValue(),
         ];
-    }
-
-    private function assertNotBlank(string $value, string $field): void
-    {
-        if (trim($value) === '') {
-            throw new \InvalidArgumentException($field.'不能为空');
-        }
     }
 }

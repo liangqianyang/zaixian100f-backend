@@ -62,4 +62,12 @@ interface RoleRepositoryInterface
      * @return array<int>
      */
     public function getPermissionIds(int $roleId): array;
+
+    /**
+     * 批量获取多个角色的权限ID列表
+     *
+     * @param  array<int>  $roleIds
+     * @return array<int>
+     */
+    public function getPermissionIdsByRoleIds(array $roleIds): array;
 }

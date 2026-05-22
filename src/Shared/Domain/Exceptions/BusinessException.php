@@ -117,25 +117,25 @@ abstract class BusinessException extends Exception
     /**
      * 快捷方法: 数据不存在 (Warning级别)
      */
-    public static function notFound(?string $message = null): WarningException
+    public static function notFound(?string $message = null): EntityNotFoundException
     {
-        return new WarningException(SystemErrorCode::DATA_NOT_FOUND, $message, null, 404);
+        return new EntityNotFoundException($message);
     }
 
     /**
      * 快捷方法: 数据已存在 (Warning级别)
      */
-    public static function alreadyExists(?string $message = null): WarningException
+    public static function alreadyExists(?string $message = null): DuplicateEntityException
     {
-        return new WarningException(SystemErrorCode::DATA_ALREADY_EXISTS, $message);
+        return new DuplicateEntityException($message);
     }
 
     /**
      * 快捷方法: 操作失败 (Error级别)
      */
-    public static function operationFailed(?string $message = null): ErrorException
+    public static function operationFailed(?string $message = null): OperationFailedException
     {
-        return new ErrorException(SystemErrorCode::OPERATION_FAILED, $message);
+        return new OperationFailedException($message);
     }
 
     /**
