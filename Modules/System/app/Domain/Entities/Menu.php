@@ -12,6 +12,7 @@ use Modules\System\Domain\Entities\Concerns\SystemOperationLogSubject;
 use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
 use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
+use Shared\Domain\ValueObjects\DomainIdInterface;
 
 class Menu implements OperationLogSubjectInterface
 {
@@ -26,7 +27,7 @@ class Menu implements OperationLogSubjectInterface
 
     public const int TYPE_IFRAME = 2;
 
-    private ?MenuId $id = null;
+    private ?DomainIdInterface $id = null;
 
     private MenuId $parentId;
 

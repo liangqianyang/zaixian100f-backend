@@ -12,6 +12,7 @@ use Modules\System\Domain\Entities\Concerns\SystemOperationLogSubject;
 use Modules\System\Domain\ValueObjects\RoleId;
 use Modules\System\Domain\ValueObjects\Status;
 use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
+use Shared\Domain\ValueObjects\DomainIdInterface;
 
 class Role implements OperationLogSubjectInterface
 {
@@ -22,7 +23,7 @@ class Role implements OperationLogSubjectInterface
 
     protected const string ENTITY_LABEL = '角色';
 
-    private ?RoleId $id = null;
+    private ?DomainIdInterface $id = null;
 
     private string $name;
 

@@ -146,17 +146,16 @@ class BaseControllerTest extends TestCase
      */
     public function test_fail_with_global_error_code(): void
     {
+        $this->expectException(WarningException::class);
+        $this->expectExceptionMessage('业务异常');
+
         try {
             $this->controller->testFail(SystemErrorCode::PARAM_INVALID, '业务异常');
         } catch (WarningException $e) {
             $this->assertEquals(SystemErrorCode::PARAM_INVALID->getCode(), $e->getBusinessCode());
-            $this->assertEquals('业务异常', $e->getMessage());
             $this->assertEquals('warning', $e->getLogLevel());
-
-            return;
+            throw $e;
         }
-
-        $this->fail('Expected WarningException was not thrown.');
     }
 
     /**
@@ -164,17 +163,16 @@ class BaseControllerTest extends TestCase
      */
     public function test_fail_with_error_code_enum(): void
     {
+        $this->expectException(WarningException::class);
+
         try {
             $this->controller->testFail(SystemErrorCode::PARAM_INVALID);
         } catch (WarningException $e) {
             $this->assertEquals(SystemErrorCode::PARAM_INVALID->getCode(), $e->getBusinessCode());
             $this->assertEquals(SystemErrorCode::PARAM_INVALID->getMessage(), $e->getMessage());
             $this->assertEquals('warning', $e->getLogLevel());
-
-            return;
+            throw $e;
         }
-
-        $this->fail('Expected WarningException was not thrown.');
     }
 
     /**

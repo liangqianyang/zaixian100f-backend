@@ -13,6 +13,7 @@ use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\PermissionId;
 use Modules\System\Domain\ValueObjects\Status;
 use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
+use Shared\Domain\ValueObjects\DomainIdInterface;
 
 class Permission implements OperationLogSubjectInterface
 {
@@ -27,7 +28,7 @@ class Permission implements OperationLogSubjectInterface
 
     public const int TYPE_API = 2;
 
-    private ?PermissionId $id = null;
+    private ?DomainIdInterface $id = null;
 
     private MenuId $menuId;
 

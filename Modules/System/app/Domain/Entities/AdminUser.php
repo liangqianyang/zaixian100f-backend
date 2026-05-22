@@ -16,6 +16,7 @@ use Modules\System\Domain\ValueObjects\Phone;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Domain\ValueObjects\UserId;
 use Shared\Domain\OperationLogs\OperationLogSubjectInterface;
+use Shared\Domain\ValueObjects\DomainIdInterface;
 
 class AdminUser implements OperationLogSubjectInterface
 {
@@ -26,7 +27,7 @@ class AdminUser implements OperationLogSubjectInterface
 
     protected const string ENTITY_LABEL = '用户';
 
-    private ?UserId $id = null;
+    private ?DomainIdInterface $id = null;
 
     private string $username;
 
