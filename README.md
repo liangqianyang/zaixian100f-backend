@@ -107,74 +107,171 @@ Modules/System/app
 
 ## 各层职责
 
-### Domain
+四层定位与依赖方向一览：
 
-领域层只表达业务模型和业务规则。
+| 层 | 定位 | 知道什么 / 不知道什么 |
+|---|---|---|
+| **Domain** | 业务模型与规则 | 只懂业务；不懂框架、数据库、HTTP |
+| **Application** | 用例编排 | 编排 Domain + Port；不懂技术实现细节 |
+| **Infrastructure** | 技术实现 | 实现 Port / 仓储；懂框架、DB、SDK |
+| **Interfaces** | 外部入口与适配 | 翻译 HTTP/CLI 输入输出，调度 Application |
 
-适合放：
+依赖方向：`Interfaces → Application → Domain`；`Infrastructure` 实现 Domain/Application 的接口，由 Provider 绑定注入。
 
-- `Entities`: 实体，如 `AdminUser`、`Role`
-- `ValueObjects`: 值对象，如 `Email`、`Password`
-- `Repositories`: 仓储接口，只描述聚合/实体的持久化能力
-- `Contracts`: 领域对象需要的外部能力接口，如 `PasswordHasherInterface`
-- `Events`: 领域事件
+### Domain —— 业务模型与规则
 
-不要放：
+只表达业务概念、业务不变量、业务规则，与技术实现完全无关。
 
-- Eloquent Model
-- Laravel Facade
-- HTTP Request / Response
-- JWT / Casbin 具体实现
+子目录：
 
-### Application
+- `Entities`：实体（有唯一标识、有生命周期），如 `AdminUser`、`Config`
+- `ValueObjects`：值对象（无标识、不可变），如 `Email`、`UserId`、`ConfigEnv`
+- `Repositories`：仓储**接口**，只声明持久化能力，不写实现
+- `Contracts`：领域对象需要的外部能力接口，如 `PasswordHasherInterface`
+- `Events`：领域事件
 
-应用层负责编排用例，不处理 HTTP，也不关心具体技术实现。
+**不放**：Eloquent Model、Facade、Request/Response、JWT/Casbin 具体实现。
 
-适合放：
+**什么时候用到 Domain：**
 
-- `Services`: 应用服务，用来编排实体、仓储和端口
-- `Commands`: 写操作输入对象
-- `Queries`: 读操作输入对象
-- `DTOs`: 应用层输出对象
-- `Ports/Outbound`: 应用层要调用的外部能力接口
+- 出现一个需要被多服务/多模块引用的**业务概念** → 抽成 Entity
+- 一个值有**不变量约束**（邮箱必须合法、金额不能为负、状态只能 A→B）→ ValueObject，把校验关进构造器
+- 需要一个**强类型的业务标识**到处传递（避免裸 `int` 当 id）→ ValueObject（`UserId`、`ConfigId`）
 
-`Ports/Outbound` 是应用层向外部世界发起调用的端口。例如：
+### Application —— 用例编排
+
+把一个业务用例串起来：读仓储 → 操作实体 → 调端口 → 写仓储。不处理 HTTP，也不关心具体技术。
+
+子目录：
+
+- `Services`：应用服务，用例入口（编排实体、仓储、端口）
+- `Commands`：**写**操作输入对象（`CreateXxxCommand`）
+- `Queries`：**读**操作输入对象（`ListXxxQuery`）
+- `DTOs`：应用层输出对象（`OrderDetailDTO`）
+- `Ports/Outbound`：应用层调用外部能力的**接口**
+
+**不放**：Facade、Eloquent Model、Request、JWT/Casbin 实现。
+
+`Ports/Outbound` 是 Application 向外发起调用的端口，由 Infrastructure 实现。现有对应关系：
 
 ```text
 TokenServiceInterface        -> Infrastructure/Authentication/JwtTokenService
 PolicyEnforcerInterface      -> Infrastructure/Authorization/CasbinPolicyEnforcer
 PolicySynchronizerInterface  -> Infrastructure/Authorization/CasbinPolicySynchronizer
+CurrentEnvProviderInterface  -> Infrastructure/Support/CurrentEnvProvider       (Common 模块)
 PermissionScannerInterface   -> Interfaces/Scanners/ControllerPermissionScanner
 ```
 
-### Infrastructure
+**什么时候用到 Application：**
 
-基础设施层负责具体技术实现。
+- Controller 需要执行一个**业务动作** → 写一个 Service 方法
+- 一个用例要**跨多个实体/仓储/外部能力**编排 → 由 Service 负责，Controller 不自己拼
+- 业务需要某个**外部能力**（发短信、校验权限、读环境），但按规则不能直接依赖框架 → 在 `Ports/Outbound` 定义接口，Service 只依赖接口
+- Service 方法开始堆积大量 `array $data`/`array $filters`，或返回不再是单个实体 → 引入 `Commands`/`Queries`/`DTOs`
 
-适合放：
+### Infrastructure —— 技术实现
 
-- Eloquent Models
-- Eloquent Repositories
-- Casbin 实现
-- JWT 实现
-- Laravel Hash 实现
-- Redis、MQ、第三方支付、文件存储、短信、邮件等 SDK 封装
+实现 Domain/Application 的接口（仓储、端口），封装一切框架与外部 SDK。**Facade、Eloquent、SDK 只允许出现在这一层。**
 
-### Interfaces
+按职责拆子目录（判断时从上往下问，命中即归位）：
 
-接口层负责外部入口和适配。
+| 子目录 | 放什么 | 什么时候用到 |
+|---|---|---|
+| `Persistence/Eloquent` | Eloquent Model、Repository 实现 | **凡是「读写数据库」** —— 建表、CRUD、分页查询 |
+| `Authentication` | 身份识别 / 签发 | **凡是「识别或签发身份」** —— JWT 签发与解析 |
+| `Authorization` | 鉴权引擎 | **凡是「判断能不能做」** —— Casbin 策略、角色权限判定 |
+| `Security` | 加密 / 哈希 / 签名 | **凡是「密码学操作」** —— 密码哈希、AES 加解密、签名校验 |
+| `Support` | 框架上下文 / 外部 SDK 适配器 | **Application 要的某个 Port 实现，但不归上面四类** —— 读运行环境、读当前机构/操作人、读时间、调 OSS/SMS 等三方 |
 
-适合放：
+> **`Support` 判断口诀**：走「Port → Adapter」、又不归库/认证/授权/安全 → 落 `Support`。
+> 例如配置模块要按当前环境回退，需要一个 `CurrentEnvProviderInterface`，它的实现 `CurrentEnvProvider`（内部用 `App::environment()`）就放 `Support`。
+> 以后 TenantContext（取当前机构 id）、`ClockInterface`（读时间）、`ObjectStorageInterface`（OSS）等都会落在这里。
 
-- HTTP Controllers
-- Form Requests
-- API Resources
-- Middleware
-- Artisan Commands
-- Attributes
-- Scanner / Parser 这类输入适配器
+**不放**：业务规则（属于 Domain）、用例编排（属于 Application）。
 
-Controller 不应直接调用 Repository。Controller 应该调用 Application Service。
+### Interfaces —— 外部入口与适配
+
+处理一切与外部世界（HTTP、CLI）的交接：解析输入、调度 Application、格式化输出。
+
+子目录：
+
+- `Controllers`：HTTP 控制器（调度 Application Service）
+- `Requests`：Form Request（参数校验）
+- `Resources`：API Resource（输出格式化、敏感字段脱敏）
+- `Middleware`：中间件
+- `Console/Commands`：Artisan 命令
+- `Attributes`：PHP 8 Attribute（如 `#[Permission]`）
+- `Scanners`：输入适配器（如扫描控制器权限注解）
+
+**规则**：Controller **不直接调用 Repository**，一律走 Application Service；Controller 只做「翻译」—— Request → Command → Service → Entity/DTO → Resource。
+
+**什么时候用到 Interfaces：**
+
+- 出现一个 **HTTP / Artisan 入口** → Controller / Command
+- 需要把外部输入**转成 Command/Query** → Request
+- 需要把 Application 输出**转成 JSON / 做脱敏** → Resource
+
+## 数据库字段约定
+
+建表字段类型统一遵循：
+
+- **枚举字段（值集合封闭、不扩展）**：`unsignedTinyInteger` + `->comment()` 注释含义，PHP 端用 backed enum 映射。
+
+  ```php
+  $table->unsignedTinyInteger('status')->default(1)->comment('状态 1启用 0禁用');
+
+  // PHP 端 backed enum 映射，保证类型安全
+  enum ConfigEnv: int
+  {
+      case Common = 0;
+      case Dev = 1;
+      case Test = 2;
+      case Prod = 3;
+  }
+  ```
+
+- **标签/键名字段（值集合开放、会扩展）**：`varchar` 短码，自明可读。如 `group`、`key`、`code`、`tag`。
+- **布尔字段**：`boolean`。如 `is_show`、`is_secret`。
+- **不用 MySQL `ENUM`**：本项目测试用 SQLite，`ENUM` 在 SQLite 下无约束、降级为字符串，生产/测试行为不一致；且修改枚举值需要 `ALTER TABLE`。
+
+判断依据：**值集合封闭用 `tinyint`，值集合开放用 `varchar`**。
+
+## 代码规范
+
+- **类常量必须声明类型**（PHP 8.3 typed class constants）。项目基于 PHP 8.4，所有类常量都要带类型，禁止裸常量：
+
+  ```php
+  // ✓ 正确
+  protected const string ENTITY_LABEL = '角色';
+  private const int TTL = 3600;
+  private const array FILLABLE = ['name', 'status'];
+
+  // ✗ 错误（PhpStorm 报 Missing class constant type）
+  protected const ENTITY_LABEL = '角色';
+  private const TTL = 3600;
+  ```
+
+- **函数/方法必须有注释**：每个函数/方法用 PHPDoc 块注释说明用途；关键或复杂的业务逻辑用行内注释说明意图（写「为什么」，而不是复述代码）。
+
+  ```php
+  /** 按 type 转型后的值。 */
+  public function getTypedValue(): mixed
+  {
+      return $this->type->cast($this->value);
+  }
+
+  /**
+   * 敏感项解密；解密失败返回空串并记日志，
+   * 避免单条坏数据拖垮整组读取。
+   */
+  private function resolveValue(ConfigModel $model): string
+  {
+      if (! $model->is_secret) {
+          return (string) $model->value; // 非敏感直接返回
+      }
+      // ...
+  }
+  ```
 
 ## 权限系统
 
@@ -593,7 +690,10 @@ Command 共享辅助（trait）         -> Application/Commands/Concerns
 操作日志记录（trait）             -> src/Shared/Application/Services/Concerns/RecordsOperationLog
 Eloquent Model                   -> Infrastructure/Persistence/Eloquent/Models
 Repository 实现                  -> Infrastructure/Persistence/Eloquent/Repositories
-JWT、Casbin、Hash、支付、短信等实现 -> Infrastructure/*
+JWT / 登录态                      -> Infrastructure/Authentication
+Casbin / 权限判定                 -> Infrastructure/Authorization
+密码哈希 / 加密 / 签名            -> Infrastructure/Security
+环境/时间/当前机构/三方 SDK 适配   -> Infrastructure/Support（实现 Application Port）
 Controller、Request、Resource    -> Interfaces/*
 Artisan Command                  -> Interfaces/Console/Commands
 ```

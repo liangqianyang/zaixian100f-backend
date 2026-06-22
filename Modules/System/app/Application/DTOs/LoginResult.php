@@ -6,6 +6,7 @@ namespace Modules\System\Application\DTOs;
 
 use JsonSerializable;
 
+/** 登录结果 DTO：JWT Token + 用户档案。 */
 readonly class LoginResult implements JsonSerializable
 {
     public function __construct(
@@ -13,9 +14,7 @@ readonly class LoginResult implements JsonSerializable
         public AdminUserProfile $user
     ) {}
 
-    /**
-     * @return array{token: string, user: array<string, mixed>}
-     */
+    /** 转为关联数组（token + 用户信息）。 */
     public function toArray(): array
     {
         return [
@@ -24,9 +23,7 @@ readonly class LoginResult implements JsonSerializable
         ];
     }
 
-    /**
-     * @return array{token: string, user: array<string, mixed>}
-     */
+    /** JsonSerializable 实现：直接复用 toArray。 */
     public function jsonSerialize(): array
     {
         return $this->toArray();

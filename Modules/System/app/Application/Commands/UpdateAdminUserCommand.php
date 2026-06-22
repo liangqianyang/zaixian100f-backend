@@ -6,12 +6,16 @@ namespace Modules\System\Application\Commands;
 
 use Modules\System\Application\Commands\Concerns\ParsesNullableFields;
 
+/**
+ * 更新后台用户命令。
+ * 每个字段配 has* 标志位，区分"未传"与"显式传 null"，支持部分更新。
+ */
 readonly class UpdateAdminUserCommand
 {
     use ParsesNullableFields;
 
     /**
-     * @param  array<int>|null  $roleIds
+     * @param  array<int>|null  $roleIds  角色 id 列表，null 表示不更新
      */
     public function __construct(
         public ?string $username = null,
@@ -32,9 +36,7 @@ readonly class UpdateAdminUserCommand
         public bool $hasRoleIds = false
     ) {}
 
-    /**
-     * @param  array<string, mixed>  $data
-     */
+    /** 由请求数组构造命令，按键是否存在设置对应 has* 标志位。 */
     public static function fromArray(array $data): self
     {
         return new self(

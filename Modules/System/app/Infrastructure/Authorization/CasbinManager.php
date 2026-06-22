@@ -14,6 +14,7 @@ class CasbinManager
 {
     private ?Enforcer $enforcer = null;
 
+    /** 懒加载 Casbin Enforcer：首次访问时按配置加载模型与适配器并缓存。 */
     public function getEnforcer(): Enforcer
     {
         if ($this->enforcer === null) {

@@ -6,6 +6,10 @@ namespace Modules\System\Application\Commands;
 
 use Modules\System\Application\Commands\Concerns\ParsesNullableFields;
 
+/**
+ * 更新权限命令。
+ * 每个字段配 has* 标志位，支持部分更新。
+ */
 readonly class UpdatePermissionCommand
 {
     use ParsesNullableFields;
@@ -31,9 +35,7 @@ readonly class UpdatePermissionCommand
         public bool $hasStatus = false
     ) {}
 
-    /**
-     * @param  array<string, mixed>  $data
-     */
+    /** 由请求数组构造命令，按键是否存在设置对应 has* 标志位；method 统一大写。 */
     public static function fromArray(array $data): self
     {
         $method = self::nullableString($data, 'method');
@@ -51,6 +53,7 @@ readonly class UpdatePermissionCommand
             hasType: array_key_exists('type', $data),
             path: self::nullableString($data, 'path'),
             hasPath: array_key_exists('path', $data),
+            // HTTP 方法统一大写存储，便于后续匹配
             method: $method === null ? null : strtoupper($method),
             hasMethod: array_key_exists('method', $data),
             sort: self::nullableInt($data, 'sort'),

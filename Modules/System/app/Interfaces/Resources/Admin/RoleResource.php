@@ -9,11 +9,15 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\System\Domain\Entities\Role;
 
 /**
+ * 角色资源：将 Role 实体转为接口输出数组。
+ *
  * @property Role $resource
  */
 class RoleResource extends JsonResource
 {
     /**
+     * 转为输出数组（含权限 id 列表与时间戳格式化）。
+     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array

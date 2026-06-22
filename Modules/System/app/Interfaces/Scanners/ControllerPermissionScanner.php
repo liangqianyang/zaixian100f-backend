@@ -16,11 +16,13 @@ use Shared\Interfaces\Attributes\Permission as PermissionAttribute;
  */
 class ControllerPermissionScanner implements PermissionScannerInterface
 {
+    /** 扫描路径是否存在（目录存在即视为可扫描）。 */
     public function exists(string $path): bool
     {
         return File::isDirectory($path);
     }
 
+    /** 递归扫描目录下所有 PHP 文件，收集控制器方法上的权限注解定义。 */
     public function scan(string $path): array
     {
         $permissions = [];
@@ -41,6 +43,7 @@ class ControllerPermissionScanner implements PermissionScannerInterface
         return $permissions;
     }
 
+    /** 通过正则从文件内容解析命名空间与类名，拼成完整类名；无法解析返回 null。 */
     private function getClassNameFromFile(string $filePath): ?string
     {
         $content = File::get($filePath);
@@ -57,6 +60,8 @@ class ControllerPermissionScanner implements PermissionScannerInterface
     }
 
     /**
+     * 反射控制器类的公开方法，提取其 Permission 注解并匹配路由信息。
+     *
      * @return array<array{code: string, name: string, menu_code: string, description: string, type: int, path: string, method: string}>
      */
     private function scanClass(string $className): array
@@ -90,6 +95,8 @@ class ControllerPermissionScanner implements PermissionScannerInterface
     }
 
     /**
+     * 在已注册路由中查找控制器方法的 path 与 method；未命中返回空串。
+     *
      * @return array{path: string, method: string}
      */
     private function getRouteInfo(string $className, string $methodName): array

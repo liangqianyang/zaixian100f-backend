@@ -14,15 +14,14 @@ use Modules\System\Interfaces\Requests\UpdateRoleRequest;
 use Modules\System\Interfaces\Resources\Admin\RoleResource;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
 use Shared\Interfaces\Attributes\Permission;
-use Shared\Interfaces\Controllers\Concerns\ResolvesRequestActorInfo;
+use Shared\Interfaces\Controllers\AdminBaseController;
 
 /**
  * 角色管理控制器
  */
-class RoleController extends BaseController
+class RoleController extends AdminBaseController
 {
-    use ResolvesRequestActorInfo;
-
+    /** 注入角色应用服务。 */
     public function __construct(
         private readonly RoleService $roleService
     ) {}

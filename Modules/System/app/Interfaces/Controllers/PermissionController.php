@@ -14,15 +14,14 @@ use Modules\System\Interfaces\Requests\UpdatePermissionRequest;
 use Modules\System\Interfaces\Resources\Admin\PermissionResource;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
 use Shared\Interfaces\Attributes\Permission;
-use Shared\Interfaces\Controllers\Concerns\ResolvesRequestActorInfo;
+use Shared\Interfaces\Controllers\AdminBaseController;
 
 /**
  * 权限管理控制器
  */
-class PermissionController extends BaseController
+class PermissionController extends AdminBaseController
 {
-    use ResolvesRequestActorInfo;
-
+    /** 注入权限应用服务。 */
     public function __construct(
         private readonly PermissionService $permissionService
     ) {}

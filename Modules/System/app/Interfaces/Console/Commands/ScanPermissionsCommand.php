@@ -23,30 +23,68 @@ class ScanPermissionsCommand extends Command
         parent::__construct();
     }
 
+    /** 执行权限扫描：遍历控制器目录，同步权限定义并输出新增/更新明细。 */
     public function handle(): int
     {
-        $path = $this->option('path') ?: base_path('Modules/System/app/Interfaces/Controllers');
+        $paths = $this->option('path') ? [$this->option('path')] : $this->discoverModuleControllerPaths();
 
         $this->info('开始扫描权限注解...');
-        $this->info("扫描目录: {$path}");
 
-        $result = $this->permissionScanService->syncFromPath($path);
+        $totalCreated = 0;
+        $totalUpdated = 0;
 
-        if (! $result['exists']) {
-            $this->error("目录不存在: {$path}");
+        foreach ($paths as $path) {
+            $this->info("扫描目录: {$path}");
 
-            return CommandAlias::SUCCESS;
+            $result = $this->permissionScanService->syncFromPath($path);
+
+            if (! $result['exists']) {
+                $this->warn("  目录不存在，跳过: {$path}");
+
+                continue;
+            }
+
+            foreach ($result['items'] as $item) {
+                $label = $item['action'] === 'created' ? '新增' : '更新';
+                $this->line("  [{$label}] {$item['code']} - {$item['name']}");
+            }
+
+            $totalCreated += $result['created'];
+            $totalUpdated += $result['updated'];
         }
 
-        $this->info('找到 '.$result['total'].' 个权限');
-
-        foreach ($result['items'] as $item) {
-            $label = $item['action'] === 'created' ? '新增' : '更新';
-            $this->line("  [{$label}] {$item['code']} - {$item['name']}");
-        }
-
-        $this->info("扫描完成: 新增 {$result['created']} 个, 更新 {$result['updated']} 个");
+        $this->info("扫描完成: 新增 {$totalCreated} 个, 更新 {$totalUpdated} 个");
 
         return CommandAlias::SUCCESS;
+    }
+
+    /**
+     * 发现所有启用模块的控制器目录。
+     *
+     * @return string[]
+     */
+    private function discoverModuleControllerPaths(): array
+    {
+        $statusesPath = base_path('modules_statuses.json');
+        $paths = [];
+
+        if (file_exists($statusesPath)) {
+            $statuses = json_decode((string) file_get_contents($statusesPath), true) ?: [];
+
+            foreach ($statuses as $name => $enabled) {
+                if ($enabled) {
+                    $paths[] = base_path("Modules/{$name}/app/Interfaces/Controllers");
+                }
+            }
+        }
+
+        // 兜底：状态文件无效时，扫描所有 Modules/*/app/Interfaces/Controllers
+        if (empty($paths)) {
+            foreach (glob(base_path('Modules/*/app/Interfaces/Controllers'), GLOB_ONLYDIR) ?: [] as $dir) {
+                $paths[] = $dir;
+            }
+        }
+
+        return $paths;
     }
 }

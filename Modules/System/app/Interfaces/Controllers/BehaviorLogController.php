@@ -10,12 +10,16 @@ use Shared\Application\Queries\BehaviorLogQuery;
 use Shared\Application\Services\BehaviorLogService;
 use Shared\Domain\Exceptions\ErrorCode\AuditErrorCode;
 use Shared\Interfaces\Attributes\Permission;
+use Shared\Interfaces\Controllers\AdminBaseController;
 use Shared\Interfaces\Resources\BehaviorLogResource;
 
-class BehaviorLogController extends BaseController
+/** 行为日志查询控制器（只读）。 */
+class BehaviorLogController extends AdminBaseController
 {
+    /** 注入行为日志应用服务。 */
     public function __construct(private readonly BehaviorLogService $behaviorLogService) {}
 
+    /** 分页查询行为日志，支持按行为名、用户、路径、方法、状态码、时间区间等过滤。 */
     #[Permission(code: 'system:behavior_log:list', name: '行为日志列表', menuCode: 'system:behavior_log')]
     public function index(Request $request): JsonResponse
     {
@@ -41,6 +45,7 @@ class BehaviorLogController extends BaseController
         return $this->paginate($data, $result['total'], $query->page, $query->perPage);
     }
 
+    /** 查询单条行为日志详情，不存在返回 404。 */
     #[Permission(code: 'system:behavior_log:show', name: '行为日志详情', menuCode: 'system:behavior_log')]
     public function show(int $id): JsonResponse
     {

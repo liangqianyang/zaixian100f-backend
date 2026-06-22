@@ -14,15 +14,14 @@ use Modules\System\Interfaces\Requests\UpdateMenuRequest;
 use Modules\System\Interfaces\Resources\Admin\MenuResource;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
 use Shared\Interfaces\Attributes\Permission;
-use Shared\Interfaces\Controllers\Concerns\ResolvesRequestActorInfo;
+use Shared\Interfaces\Controllers\AdminBaseController;
 
 /**
  * 菜单管理控制器
  */
-class MenuController extends BaseController
+class MenuController extends AdminBaseController
 {
-    use ResolvesRequestActorInfo;
-
+    /** 注入菜单应用服务。 */
     public function __construct(
         private readonly MenuService $menuService
     ) {}

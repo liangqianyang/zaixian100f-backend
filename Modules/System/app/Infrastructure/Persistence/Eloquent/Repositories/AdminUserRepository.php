@@ -175,6 +175,7 @@ class AdminUserRepository implements AdminUserRepositoryInterface
         $user->setId(new UserId($model->id));
         $user->setCreatedAt(new DateTimeImmutable($model->created_at->toDateTimeString()));
         $user->setUpdatedAt(new DateTimeImmutable($model->updated_at->toDateTimeString()));
+        // 优先用预加载的关联取角色 id；未预加载时回退到独立查询避免 N+1
         $roleIds = $model->relationLoaded('roles')
             ? $model->roles->pluck('id')->map(fn ($id): int => (int) $id)->all()
             : $this->getRoleIds($model->id);

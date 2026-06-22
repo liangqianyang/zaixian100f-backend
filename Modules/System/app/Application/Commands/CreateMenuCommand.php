@@ -7,6 +7,7 @@ namespace Modules\System\Application\Commands;
 use Modules\System\Domain\Entities\Menu;
 use Modules\System\Domain\ValueObjects\Status;
 
+/** 创建菜单命令。 */
 readonly class CreateMenuCommand
 {
     public function __construct(
@@ -34,9 +35,7 @@ readonly class CreateMenuCommand
         public int $status = Status::ENABLED
     ) {}
 
-    /**
-     * @param  array<string, mixed>  $data
-     */
+    /** 由请求数组构造命令，缺失字段使用默认值。 */
     public static function fromArray(array $data): self
     {
         return new self(

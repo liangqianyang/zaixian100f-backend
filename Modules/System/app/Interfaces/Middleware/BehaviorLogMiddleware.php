@@ -20,9 +20,12 @@ use Tymon\JWTAuth\Facades\JWTAuth;
  */
 readonly class BehaviorLogMiddleware
 {
+    /** 注入行为日志应用服务。 */
     public function __construct(private BehaviorLogService $behaviorLogService) {}
 
     /**
+     * 请求后置记录行为日志：解析当前操作（登出或权限注解），按需写入日志。
+     *
      * @param  Closure(Request): Response  $next
      */
     public function handle(Request $request, Closure $next): Response
@@ -53,6 +56,8 @@ readonly class BehaviorLogMiddleware
     }
 
     /**
+     * 解析本次请求对应的行为名与标签：优先匹配登出路径，否则取控制器方法的权限注解。
+     *
      * @return array{name: string, label: string}|null
      */
     private function resolveAction(Request $request): ?array
@@ -75,6 +80,7 @@ readonly class BehaviorLogMiddleware
         return null;
     }
 
+    /** 通过反射控制器方法读取首个 Permission 注解；无注解或无法定位返回 null。 */
     private function resolvePermission(Request $request): ?Permission
     {
         $controller = $request->route()?->getAction('controller');
@@ -97,6 +103,7 @@ readonly class BehaviorLogMiddleware
         return $permission instanceof Permission ? $permission : null;
     }
 
+    /** 是否跳过日志记录：OPTIONS 预检请求及行为日志自身的查询不记录，避免自循环。 */
     private function shouldSkip(Request $request, string $actionName): bool
     {
         return $request->isMethod('OPTIONS')
@@ -104,6 +111,8 @@ readonly class BehaviorLogMiddleware
     }
 
     /**
+     * 收集日志附加数据：仅记录路由参数（已过滤非标量），避免记录敏感请求体。
+     *
      * @return array<string, mixed>
      */
     private function resolveData(Request $request): array
@@ -116,10 +125,7 @@ readonly class BehaviorLogMiddleware
         return ['route_parameters' => $this->normalizeParameters($parameters)];
     }
 
-    /**
-     * @param  array<string, mixed>  $parameters
-     * @return array<string, mixed>
-     */
+    /** 过滤路由参数：仅保留标量与 null，剔除模型绑定等复杂对象。 */
     private function normalizeParameters(array $parameters): array
     {
         return array_filter(
@@ -128,6 +134,7 @@ readonly class BehaviorLogMiddleware
         );
     }
 
+    /** 从当前 JWT 取登录用户；未登录或解析失败返回 null（不抛异常干扰主流程）。 */
     private function resolveUser(): ?object
     {
         try {

@@ -1,0 +1,11 @@
+{
+    "name": "Common",
+    "alias": "common",
+    "description": "Common Module",
+    "keywords": [],
+    "priority": 0,
+    "providers": [
+        "Modules\\Common\\Providers\\CommonServiceProvider"
+    ],
+    "files": []
+}

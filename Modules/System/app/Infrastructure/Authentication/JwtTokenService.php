@@ -13,6 +13,7 @@ use Tymon\JWTAuth\Facades\JWTAuth;
  */
 class JwtTokenService implements TokenServiceInterface
 {
+    /** 为指定用户签发 JWT；用户不存在返回 null。 */
     public function issueForUserId(int $userId): ?string
     {
         $model = AdminUserModel::find($userId);
@@ -23,6 +24,7 @@ class JwtTokenService implements TokenServiceInterface
         return JWTAuth::fromUser($model);
     }
 
+    /** 基于当前请求中的 Token 刷新新 Token；失败返回 null。 */
     public function refresh(): ?string
     {
         try {
@@ -32,6 +34,7 @@ class JwtTokenService implements TokenServiceInterface
         }
     }
 
+    /** 使当前请求中的 Token 失效（登出）。 */
     public function invalidateCurrent(): void
     {
         $token = JWTAuth::getToken();
@@ -40,6 +43,7 @@ class JwtTokenService implements TokenServiceInterface
         }
     }
 
+    /** 解析当前 Token 并返回对应用户 id；无对应用户返回 null，Token 无效时抛底层异常。 */
     public function authenticateCurrentUserId(): ?int
     {
         $model = JWTAuth::parseToken()->authenticate();

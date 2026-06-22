@@ -6,12 +6,16 @@ namespace Modules\System\Application\Commands;
 
 use Modules\System\Application\Commands\Concerns\ParsesNullableFields;
 
+/**
+ * 更新角色命令。
+ * 每个字段配 has* 标志位，支持部分更新。
+ */
 readonly class UpdateRoleCommand
 {
     use ParsesNullableFields;
 
     /**
-     * @param  array<int>|null  $permissionIds
+     * @param  array<int>|null  $permissionIds  权限 id 列表，null 表示不更新
      */
     public function __construct(
         public ?string $name = null,
@@ -26,9 +30,7 @@ readonly class UpdateRoleCommand
         public bool $hasPermissionIds = false
     ) {}
 
-    /**
-     * @param  array<string, mixed>  $data
-     */
+    /** 由请求数组构造命令，按键是否存在设置对应 has* 标志位。 */
     public static function fromArray(array $data): self
     {
         return new self(

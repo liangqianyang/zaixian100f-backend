@@ -17,6 +17,7 @@ class MakeEntityCommand extends Command
 
     protected $description = '创建 DDD 领域实体';
 
+    /** 执行实体脚手架：生成实体类与配套 id 值对象。 */
     public function handle(): int
     {
         $name = Str::studly($this->argument('name'));
@@ -58,6 +59,7 @@ class MakeEntityCommand extends Command
         return Command::SUCCESS;
     }
 
+    /** 返回实体类模板代码。 */
     private function getEntityStub(string $name, string $module): string
     {
         return <<<PHP
@@ -144,6 +146,7 @@ class {$name}
 PHP;
     }
 
+    /** 返回配套 id 值对象模板代码。 */
     private function getIdStub(string $name, string $module): string
     {
         return <<<PHP

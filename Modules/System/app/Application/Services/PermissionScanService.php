@@ -13,7 +13,7 @@ use Shared\Application\Transactions\TransactionManagerInterface;
 use Throwable;
 
 /**
- * 权限扫描应用服务
+ * 权限扫描应用服务：扫描控制器权限注解并同步到仓储，支持新增/更新。
  */
 readonly class PermissionScanService
 {
@@ -25,7 +25,8 @@ readonly class PermissionScanService
     ) {}
 
     /**
-     * 扫描权限并同步到仓储
+     * 扫描指定目录下的权限定义并同步到仓储。
+     * 按权限编码判断新增或更新，并解析关联菜单；整体在事务内执行。
      *
      * @return array{exists: bool, total: int, created: int, updated: int, items: array<array{action: string, code: string, name: string}>}
      *
@@ -93,6 +94,7 @@ readonly class PermissionScanService
         ];
     }
 
+    /** 按菜单编码解析菜单 id；空编码或查无对应菜单时返回 0（表示未关联）。 */
     private function resolveMenuId(string $menuCode): int
     {
         if ($menuCode === '') {

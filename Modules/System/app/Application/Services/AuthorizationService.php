@@ -13,7 +13,7 @@ use Modules\System\Domain\Repositories\PermissionRepositoryInterface;
 use Modules\System\Domain\Repositories\RoleRepositoryInterface;
 
 /**
- * 授权应用服务
+ * 授权应用服务：聚合用户、角色、权限、菜单仓储，提供权限判定与菜单树构建。
  */
 readonly class AuthorizationService
 {
@@ -26,7 +26,7 @@ readonly class AuthorizationService
     ) {}
 
     /**
-     * 获取用户的所有权限编码
+     * 按角色聚合用户拥有的全部权限编码（角色 → 权限 id → 权限实体 → code）。
      *
      * @return string[]
      */
@@ -47,9 +47,7 @@ readonly class AuthorizationService
         return array_map(fn (Permission $p) => $p->getCode(), $permissions);
     }
 
-    /**
-     * 检查用户是否有指定权限
-     */
+    /** 按权限编码检查用户是否拥有指定权限。 */
     public function hasPermission(int $userId, string $permissionCode): bool
     {
         $permission = $this->permissionRepository->findByCode($permissionCode);
@@ -60,9 +58,7 @@ readonly class AuthorizationService
         return $this->enforcePermission($userId, $permission);
     }
 
-    /**
-     * 检查用户是否有指定路径的访问权限
-     */
+    /** 按请求路径与方法检查用户是否拥有对应的 API 访问权限。 */
     public function hasPathPermission(int $userId, string $path, string $method): bool
     {
         $permission = $this->permissionRepository->findByPathAndMethod($path, $method);
@@ -74,7 +70,7 @@ readonly class AuthorizationService
     }
 
     /**
-     * 通过策略执行器检查用户是否拥有权限实体对应的策略
+     * 委托策略执行器（Casbin）判定用户对某权限的最终授权。
      */
     private function enforcePermission(int $userId, Permission $permission): bool
     {
@@ -87,7 +83,7 @@ readonly class AuthorizationService
     }
 
     /**
-     * 获取用户可访问的菜单树
+     * 构建用户可访问的菜单树：仅收集已拥有权限命中的菜单及其全部父级。
      *
      * @return Menu[]
      */
@@ -121,7 +117,7 @@ readonly class AuthorizationService
     }
 
     /**
-     * 获取用户按钮权限编码列表
+     * 收集用户拥有的按钮类型权限编码（供前端按钮级控制）。
      *
      * @return string[]
      */
@@ -145,7 +141,7 @@ readonly class AuthorizationService
     }
 
     /**
-     * 从菜单列表构建树结构
+     * 从扁平菜单集合构建父子树：先建 id 索引，再把子节点挂到父节点下。
      *
      * @param  Menu[]  $menus  已包含目标菜单和所有父级的完整集合
      * @return Menu[]
@@ -193,6 +189,7 @@ readonly class AuthorizationService
         return $menus;
     }
 
+    /** 菜单排序比较：先按 sort 升序，相同则按 id 兜底保证稳定排序。 */
     private function compareMenuSort(Menu $a, Menu $b): int
     {
         return $a->getSort() <=> $b->getSort()

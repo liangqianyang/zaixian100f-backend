@@ -22,7 +22,7 @@ use Shared\Domain\Exceptions\BusinessException;
 use Shared\Domain\OperationLogs\OperationAction;
 
 /**
- * 后台用户应用服务
+ * 后台用户应用服务：编排用户的增删改、角色分配与授权策略同步。
  */
 readonly class AdminUserService
 {
@@ -37,7 +37,7 @@ readonly class AdminUserService
     ) {}
 
     /**
-     * 创建用户
+     * 创建用户：校验用户名唯一后落库，分配角色并同步授权策略，记录操作日志。
      */
     public function create(CreateAdminUserCommand $command, ?RequestActorInfo $requestInfo = null): AdminUser
     {
@@ -58,6 +58,7 @@ readonly class AdminUserService
 
             $user = $this->adminUserRepository->save($user);
 
+            // 仅当指定角色时才建立角色关联，避免空数组误清空已有角色
             if ($command->roleIds !== [] && $user->getId() !== null) {
                 $userId = $user->getId()->getValue();
                 $this->adminUserRepository->assignRoles($userId, $command->roleIds);
@@ -72,7 +73,7 @@ readonly class AdminUserService
     }
 
     /**
-     * 更新用户
+     * 更新用户：按 has* 标志位部分更新字段，角色变更后同步授权策略，记录前后差异。
      */
     public function update(int $id, UpdateAdminUserCommand $command, ?RequestActorInfo $requestInfo = null): AdminUser
     {
@@ -128,7 +129,7 @@ readonly class AdminUserService
     }
 
     /**
-     * 删除用户
+     * 删除用户：删除后清除其在授权策略中的角色关联，并记录删除日志。
      */
     public function delete(int $id, ?RequestActorInfo $requestInfo = null): bool
     {
@@ -148,16 +149,14 @@ readonly class AdminUserService
         });
     }
 
-    /**
-     * 获取用户详情
-     */
+    /** 按主键查找用户（直查仓储，返回实体或 null）。 */
     public function findById(int $id): ?AdminUser
     {
         return $this->adminUserRepository->findById($id);
     }
 
     /**
-     * 分页查询用户
+     * 分页查询用户列表。
      *
      * @param  array<string, mixed>  $filters
      * @return array{data: AdminUser[], total: int}
@@ -167,6 +166,7 @@ readonly class AdminUserService
         return $this->adminUserRepository->paginate($filters, $page, $perPage);
     }
 
+    /** 提供 RecordsOperationLog 所需的操作日志服务实例。 */
     protected function getOperationLogService(): OperationLogService
     {
         return $this->operationLogService;

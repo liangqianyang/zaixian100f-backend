@@ -13,12 +13,14 @@ use Shared\Application\Commands\RecordBehaviorLogCommand;
 use Shared\Application\Services\BehaviorLogService;
 use Shared\Domain\BehaviorLogs\BehaviorType;
 use Shared\Domain\Exceptions\ErrorCode\AuthErrorCode;
+use Shared\Interfaces\Controllers\AdminBaseController;
 
 /**
  * 认证控制器
  */
-class AuthController extends BaseController
+class AuthController extends AdminBaseController
 {
+    /** 注入认证应用服务与行为日志服务（登录需异步记录）。 */
     public function __construct(
         private readonly AuthService $authService,
         private readonly BehaviorLogService $behaviorLogService

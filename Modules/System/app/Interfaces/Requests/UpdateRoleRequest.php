@@ -6,14 +6,18 @@ namespace Modules\System\Interfaces\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/** 更新角色请求校验（名称加 sometimes，支持部分更新）。 */
 class UpdateRoleRequest extends FormRequest
 {
+    /** 由路由权限中间件统一鉴权，此处放行。 */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
+     * 校验规则：名称 sometimes 必填，其余字段可空。
+     *
      * @return array<string, mixed>
      */
     public function rules(): array

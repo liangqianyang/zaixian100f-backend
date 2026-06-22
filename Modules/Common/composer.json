@@ -1,0 +1,28 @@
+{
+    "name": "modules/common",
+    "description": "Common Module",
+    "keywords": [
+        "laravel",
+        "module",
+        "common"
+    ],
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Modules\\Common\\": "app/",
+            "Modules\\Common\\Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Modules\\Common\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Modules\\Common\\Providers\\CommonServiceProvider"
+            ]
+        }
+    }
+}

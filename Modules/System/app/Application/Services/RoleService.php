@@ -18,7 +18,7 @@ use Shared\Domain\Exceptions\BusinessException;
 use Shared\Domain\OperationLogs\OperationAction;
 
 /**
- * 角色应用服务
+ * 角色应用服务：编排角色的增删改、权限分配与授权策略同步。
  */
 readonly class RoleService
 {
@@ -32,7 +32,7 @@ readonly class RoleService
     ) {}
 
     /**
-     * 创建角色
+     * 创建角色：落库后分配权限并同步授权策略，记录操作日志。
      */
     public function create(CreateRoleCommand $command, ?RequestActorInfo $requestInfo = null): Role
     {
@@ -46,6 +46,7 @@ readonly class RoleService
 
             $role = $this->roleRepository->save($role);
 
+            // 仅当指定权限时才建立关联，避免空数组误清空已有权限
             if ($command->permissionIds !== [] && $role->getId() !== null) {
                 $roleId = $role->getId()->getValue();
                 $permissionIds = $command->permissionIds;
@@ -61,7 +62,7 @@ readonly class RoleService
     }
 
     /**
-     * 更新角色
+     * 更新角色：按 has* 标志位部分更新字段，权限变更后同步授权策略，记录前后差异。
      */
     public function update(int $id, UpdateRoleCommand $command, ?RequestActorInfo $requestInfo = null): Role
     {
@@ -106,7 +107,7 @@ readonly class RoleService
     }
 
     /**
-     * 删除角色
+     * 删除角色：删除后清除其在授权策略中的权限关联，并记录删除日志。
      */
     public function delete(int $id, ?RequestActorInfo $requestInfo = null): bool
     {
@@ -126,16 +127,14 @@ readonly class RoleService
         });
     }
 
-    /**
-     * 获取角色详情
-     */
+    /** 按主键查找角色（直查仓储，返回实体或 null）。 */
     public function findById(int $id): ?Role
     {
         return $this->roleRepository->findById($id);
     }
 
     /**
-     * 分页查询角色
+     * 分页查询角色列表。
      *
      * @param  array<string, mixed>  $filters
      * @return array{data: Role[], total: int}
@@ -146,7 +145,7 @@ readonly class RoleService
     }
 
     /**
-     * 获取所有启用的角色
+     * 获取所有启用状态的角色（供角色下拉选择等场景）。
      *
      * @return Role[]
      */
@@ -155,6 +154,7 @@ readonly class RoleService
         return $this->roleRepository->findAllEnabled();
     }
 
+    /** 提供 RecordsOperationLog 所需的操作日志服务实例。 */
     protected function getOperationLogService(): OperationLogService
     {
         return $this->operationLogService;

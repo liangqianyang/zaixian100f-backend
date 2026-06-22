@@ -9,11 +9,15 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\System\Domain\Entities\Menu;
 
 /**
+ * 菜单资源：将 Menu 实体转为接口输出数组，并支持递归构建树形结构。
+ *
  * @property Menu $resource
  */
 class MenuResource extends JsonResource
 {
     /**
+     * 转为输出数组（含全部菜单字段与时间戳格式化）。
+     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array

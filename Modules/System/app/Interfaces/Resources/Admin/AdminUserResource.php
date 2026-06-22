@@ -9,11 +9,15 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\System\Domain\Entities\AdminUser;
 
 /**
+ * 后台用户资源：将 AdminUser 实体转为接口输出数组。
+ *
  * @property AdminUser $resource
  */
 class AdminUserResource extends JsonResource
 {
     /**
+     * 转为输出数组（含角色 id 列表与时间戳格式化）。
+     *
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array

@@ -20,7 +20,7 @@ use Shared\Domain\Exceptions\WarningException;
 use Shared\Domain\OperationLogs\OperationAction;
 
 /**
- * 菜单应用服务
+ * 菜单应用服务：编排菜单的增删改与菜单树查询，记录操作日志。
  */
 readonly class MenuService
 {
@@ -33,7 +33,7 @@ readonly class MenuService
     ) {}
 
     /**
-     * 创建菜单
+     * 创建菜单：校验编码唯一后落库并记录日志。
      */
     public function create(CreateMenuCommand $command, ?RequestActorInfo $requestInfo = null): Menu
     {
@@ -75,7 +75,7 @@ readonly class MenuService
     }
 
     /**
-     * 更新菜单
+     * 更新菜单：按 has* 标志位部分更新字段，记录前后差异。
      */
     public function update(int $id, UpdateMenuCommand $command, ?RequestActorInfo $requestInfo = null): Menu
     {
@@ -187,7 +187,7 @@ readonly class MenuService
     }
 
     /**
-     * 删除菜单
+     * 删除菜单：存在子菜单时拒绝删除（返回警告），删除成功后记录日志。
      */
     public function delete(int $id, ?RequestActorInfo $requestInfo = null): bool
     {
@@ -197,6 +197,7 @@ readonly class MenuService
                 throw BusinessException::notFound('菜单不存在');
             }
 
+            // 存在子菜单时禁止删除，避免产生孤立节点
             if ($this->menuRepository->hasChildren($id)) {
                 throw new WarningException(SystemErrorCode::OPERATION_FAILED, '该菜单下有子菜单，无法删除');
             }
@@ -210,16 +211,14 @@ readonly class MenuService
         });
     }
 
-    /**
-     * 获取菜单详情
-     */
+    /** 按主键查找菜单（直查仓储，返回实体或 null）。 */
     public function findById(int $id): ?Menu
     {
         return $this->menuRepository->findById($id);
     }
 
     /**
-     * 获取菜单树
+     * 获取启用状态的完整菜单树（含父子层级）。
      *
      * @return Menu[]
      */
@@ -229,7 +228,7 @@ readonly class MenuService
     }
 
     /**
-     * 分页查询菜单
+     * 分页查询菜单列表。
      *
      * @param  array<string, mixed>  $filters
      * @return array{data: Menu[], total: int}
@@ -239,6 +238,7 @@ readonly class MenuService
         return $this->menuRepository->paginate($filters, $page, $perPage);
     }
 
+    /** 提供 RecordsOperationLog 所需的操作日志服务实例。 */
     protected function getOperationLogService(): OperationLogService
     {
         return $this->operationLogService;

@@ -13,7 +13,7 @@ use Modules\System\Domain\Repositories\AdminUserRepositoryInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * 认证应用服务
+ * 认证应用服务：负责登录、登出、Token 刷新与当前用户信息装配。
  */
 readonly class AuthService
 {
@@ -26,7 +26,7 @@ readonly class AuthService
     ) {}
 
     /**
-     * 登录
+     * 登录：校验用户启用状态与密码，签发 JWT 并组装登录结果。校验失败返回 null。
      */
     public function login(string $username, string $password): ?LoginResult
     {
@@ -53,24 +53,21 @@ readonly class AuthService
         return new LoginResult($token, $profile);
     }
 
-    /**
-     * 刷新 Token
-     */
+    /** 基于当前请求中的 Token 刷新并返回新 Token；刷新失败返回 null。 */
     public function refreshToken(): ?string
     {
         return $this->tokenService->refresh();
     }
 
-    /**
-     * 退出登录
-     */
+    /** 退出登录：使当前 Token 失效。 */
     public function logout(): void
     {
         $this->tokenService->invalidateCurrent();
     }
 
     /**
-     * 获取当前用户信息
+     * 装配当前登录用户信息：校验 Token、加载用户、构建菜单树与按钮权限。
+     * 任意环节失败均吞异常并记日志后返回 null，避免拖垮依赖此接口的请求。
      */
     public function getCurrentUser(): ?CurrentUserResult
     {

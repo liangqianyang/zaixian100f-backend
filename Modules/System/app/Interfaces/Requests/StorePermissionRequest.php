@@ -6,14 +6,18 @@ namespace Modules\System\Interfaces\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
+/** 创建权限请求校验。 */
 class StorePermissionRequest extends FormRequest
 {
+    /** 由路由权限中间件统一鉴权，此处放行。 */
     public function authorize(): bool
     {
         return true;
     }
 
     /**
+     * 校验规则：名称/编码必填，其余字段可空并带长度/类型约束。
+     *
      * @return array<string, mixed>
      */
     public function rules(): array

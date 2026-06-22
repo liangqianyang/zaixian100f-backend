@@ -19,7 +19,7 @@ use Shared\Domain\Exceptions\BusinessException;
 use Shared\Domain\OperationLogs\OperationAction;
 
 /**
- * 权限应用服务
+ * 权限应用服务：编排权限的增删改与查询，并提供菜单名称缓存。
  */
 readonly class PermissionService
 {
@@ -33,7 +33,7 @@ readonly class PermissionService
     ) {}
 
     /**
-     * 创建权限
+     * 创建权限：校验编码唯一后落库并记录日志。
      */
     public function create(CreatePermissionCommand $command, ?RequestActorInfo $requestInfo = null): Permission
     {
@@ -62,7 +62,7 @@ readonly class PermissionService
     }
 
     /**
-     * 更新权限
+     * 更新权限：按 has* 标志位部分更新字段，记录前后差异。
      */
     public function update(int $id, UpdatePermissionCommand $command, ?RequestActorInfo $requestInfo = null): Permission
     {
@@ -122,7 +122,7 @@ readonly class PermissionService
     }
 
     /**
-     * 删除权限
+     * 删除权限：删除成功后记录日志（仓储会顺带清理角色-权限关联）。
      */
     public function delete(int $id, ?RequestActorInfo $requestInfo = null): bool
     {
@@ -141,16 +141,14 @@ readonly class PermissionService
         });
     }
 
-    /**
-     * 获取权限详情
-     */
+    /** 按主键查找权限（直查仓储，返回实体或 null）。 */
     public function findById(int $id): ?Permission
     {
         return $this->permissionRepository->findById($id);
     }
 
     /**
-     * 分页查询权限
+     * 分页查询权限列表。
      *
      * @param  array<string, mixed>  $filters
      * @return array{data: Permission[], total: int}
@@ -161,7 +159,7 @@ readonly class PermissionService
     }
 
     /**
-     * 分页查询权限并附带菜单名称缓存
+     * 分页查询权限，并附带本次结果涉及的菜单 id→名称 缓存，避免前端逐条反查菜单名。
      *
      * @param  array<string, mixed>  $filters
      * @return array{data: Permission[], total: int, menu_name_cache: array<int, string>}
@@ -178,7 +176,7 @@ readonly class PermissionService
     }
 
     /**
-     * 获取所有启用的权限
+     * 获取所有启用状态的权限。
      *
      * @return Permission[]
      */
@@ -188,7 +186,7 @@ readonly class PermissionService
     }
 
     /**
-     * 构建菜单名称缓存
+     * 由当前页权限收集菜单 id，批量查询菜单名组装成 id→name 映射。
      *
      * @param  Permission[]  $permissions
      * @return array<int, string>
@@ -214,6 +212,7 @@ readonly class PermissionService
         return $cache;
     }
 
+    /** 提供 RecordsOperationLog 所需的操作日志服务实例。 */
     protected function getOperationLogService(): OperationLogService
     {
         return $this->operationLogService;

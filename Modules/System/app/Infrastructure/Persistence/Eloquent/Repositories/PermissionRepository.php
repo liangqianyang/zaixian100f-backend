@@ -281,6 +281,8 @@ class PermissionRepository implements PermissionRepositoryInterface
     }
 
     /**
+     * 回源查库匹配路径权限：先精确匹配 path，未命中再做段数过滤+方法通配的模糊匹配。
+     *
      * @throws DateMalformedStringException
      */
     private function findByPathAndMethodFromDatabase(string $path, string $method): ?Permission
@@ -316,6 +318,7 @@ class PermissionRepository implements PermissionRepositoryInterface
         return $model ? $this->toEntity($model) : null;
     }
 
+    /** 路径权限缓存键：含版本号、方法与路径哈希，保证失效后自然淘汰。 */
     private function pathPermissionCacheKey(string $path, string $method): string
     {
         return sprintf(
@@ -326,6 +329,7 @@ class PermissionRepository implements PermissionRepositoryInterface
         );
     }
 
+    /** 当前路径权限缓存版本号；不存在时初始化为 '1'。 */
     private function pathPermissionCacheVersion(): string
     {
         $version = Cache::get(self::PATH_PERMISSION_CACHE_VERSION_KEY);
@@ -339,11 +343,13 @@ class PermissionRepository implements PermissionRepositoryInterface
         return $version;
     }
 
+    /** 立即失效路径权限缓存：用时间戳递增版本号使旧缓存键失效。 */
     private function invalidatePathPermissionCache(): void
     {
         Cache::forever(self::PATH_PERMISSION_CACHE_VERSION_KEY, (string) microtime(true));
     }
 
+    /** 在事务提交后再失效缓存，避免事务回滚时误清缓存导致短暂缓存击穿。 */
     private function invalidatePathPermissionCacheAfterCommit(): void
     {
         if (DB::transactionLevel() > 0) {
@@ -355,6 +361,7 @@ class PermissionRepository implements PermissionRepositoryInterface
         $this->invalidatePathPermissionCache();
     }
 
+    /** 按路径段数过滤候选权限，缩小模糊匹配范围（仅保留段数相同的候选）。 */
     private function applyPathSegmentFilter(Builder $query, string $path): void
     {
         $segmentCount = $this->pathSegmentCount($path);
@@ -371,6 +378,7 @@ class PermissionRepository implements PermissionRepositoryInterface
         );
     }
 
+    /** 计算路径段数（按 / 分割，去首尾斜杠；空路径为 0）。 */
     private function pathSegmentCount(string $path): int
     {
         $trimmedPath = trim($path, '/');
@@ -378,6 +386,7 @@ class PermissionRepository implements PermissionRepositoryInterface
         return $trimmedPath === '' ? 0 : count(explode('/', $trimmedPath));
     }
 
+    /** 给查询叠加方法匹配条件：匹配通配 *、精确、以及 | 分隔列表中的各位置。 */
     private function applyMethodFilter(Builder $query, string $method): void
     {
         $methodCandidates = $this->methodCandidates($method);
@@ -406,6 +415,7 @@ class PermissionRepository implements PermissionRepositoryInterface
         };
     }
 
+    /** 逐段比对配置路径与请求路径；通配段、路由参数段视为匹配。 */
     private function pathMatches(string $configuredPath, string $requestPath): bool
     {
         $configuredSegments = explode('/', trim($configuredPath, '/'));
@@ -429,11 +439,13 @@ class PermissionRepository implements PermissionRepositoryInterface
         return true;
     }
 
+    /** 判断路径段是否为路由参数（{id} 形式）。 */
     private function isRouteParameter(string $segment): bool
     {
         return str_starts_with($segment, '{') && str_ends_with($segment, '}');
     }
 
+    /** 归一化 HTTP 方法：HEAD→GET、PATCH→PUT，便于与权限配置匹配。 */
     private function normalizeHttpMethod(string $method): string
     {
         return match (strtoupper(trim($method))) {

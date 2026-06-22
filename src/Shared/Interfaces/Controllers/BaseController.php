@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\System\Interfaces\Controllers;
+namespace Shared\Interfaces\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Routing\Controller;
@@ -12,7 +12,10 @@ use Shared\Domain\Exceptions\ErrorCodeInterface;
 use Shared\Domain\Exceptions\WarningException;
 
 /**
- * 基础控制器
+ * 公共基础控制器：统一 JSON 响应。
+ *
+ * 所有模块的 Controller 应继承本类（或继承各模块继承自本类的 BaseController）。
+ * 统一响应结构：{ code, message, data }，成功 code=0，业务错误 code 为错误码枚举。
  */
 abstract class BaseController extends Controller
 {
@@ -56,7 +59,7 @@ abstract class BaseController extends Controller
     }
 
     /**
-     * 抛出业务异常
+     * 抛出业务异常（由全局异常处理器统一渲染）
      *
      * @param  ErrorCodeInterface  $code  错误码枚举
      * @param  string|null  $message  错误消息
@@ -74,6 +77,8 @@ abstract class BaseController extends Controller
 
     /**
      * 分页响应
+     *
+     * @param  array<int, mixed>  $data
      */
     protected function paginate(array $data, int $total, int $page = 1, int $perPage = 15): JsonResponse
     {

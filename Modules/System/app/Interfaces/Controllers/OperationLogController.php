@@ -13,12 +13,16 @@ use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
 use Shared\Domain\OperationLogs\BusinessDomain;
 use Shared\Domain\OperationLogs\OperationAction;
 use Shared\Interfaces\Attributes\Permission;
+use Shared\Interfaces\Controllers\AdminBaseController;
 use Shared\Interfaces\Resources\OperationLogResource;
 
-class OperationLogController extends BaseController
+/** 操作日志查询控制器（只读）。 */
+class OperationLogController extends AdminBaseController
 {
+    /** 注入操作日志应用服务。 */
     public function __construct(private readonly OperationLogService $operationLogService) {}
 
+    /** 分页查询操作日志，按业务域、操作类型、操作者、目标、时间区间等过滤。 */
     #[Permission(code: 'system:operation_log:list', name: '操作日志列表', menuCode: 'system:operation_log')]
     public function index(Request $request): JsonResponse
     {
@@ -62,6 +66,7 @@ class OperationLogController extends BaseController
         return $this->paginate($data, $result['total'], $query->page, $query->perPage);
     }
 
+    /** 查询单条操作日志详情，不存在返回 404。 */
     #[Permission(code: 'system:operation_log:show', name: '操作日志详情', menuCode: 'system:operation_log')]
     public function show(int $id): JsonResponse
     {

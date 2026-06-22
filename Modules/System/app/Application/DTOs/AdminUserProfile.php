@@ -7,6 +7,7 @@ namespace Modules\System\Application\DTOs;
 use JsonSerializable;
 use Modules\System\Domain\Entities\AdminUser;
 
+/** 当前用户档案 DTO（登录返回与当前用户信息共用）。 */
 readonly class AdminUserProfile implements JsonSerializable
 {
     public function __construct(
@@ -18,6 +19,7 @@ readonly class AdminUserProfile implements JsonSerializable
         public string $avatar
     ) {}
 
+    /** 由用户实体构造档案；实体尚未持久化（无 id）时返回 null。 */
     public static function fromEntity(AdminUser $user): ?self
     {
         $userId = $user->getId()?->getValue();
@@ -35,14 +37,13 @@ readonly class AdminUserProfile implements JsonSerializable
         );
     }
 
+    /** 展示名：优先真实姓名，为空时回退到用户名。 */
     public function displayName(): string
     {
         return $this->realname !== '' ? $this->realname : $this->username;
     }
 
-    /**
-     * @return array{id: int, username: string, realname: string, email: string, phone: string, avatar: string}
-     */
+    /** 转为关联数组（供接口输出与序列化）。 */
     public function toArray(): array
     {
         return [
@@ -55,9 +56,7 @@ readonly class AdminUserProfile implements JsonSerializable
         ];
     }
 
-    /**
-     * @return array{id: int, username: string, realname: string, email: string, phone: string, avatar: string}
-     */
+    /** JsonSerializable 实现：直接复用 toArray。 */
     public function jsonSerialize(): array
     {
         return $this->toArray();

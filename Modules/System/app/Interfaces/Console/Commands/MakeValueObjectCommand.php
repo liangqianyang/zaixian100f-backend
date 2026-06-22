@@ -17,6 +17,7 @@ class MakeValueObjectCommand extends Command
 
     protected $description = '创建 DDD 值对象';
 
+    /** 执行值对象脚手架：按 --type 选择对应模板生成值对象类。 */
     public function handle(): int
     {
         $name = Str::studly($this->argument('name'));
@@ -49,6 +50,7 @@ class MakeValueObjectCommand extends Command
         return Command::SUCCESS;
     }
 
+    /** 返回 string 类型值对象模板代码。 */
     private function getStringStub(string $name, string $module): string
     {
         return <<<PHP
@@ -89,6 +91,7 @@ readonly class {$name}
 PHP;
     }
 
+    /** 返回 int 类型值对象模板代码。 */
     private function getIntStub(string $name, string $module): string
     {
         return <<<PHP
@@ -124,6 +127,7 @@ readonly class {$name}
 PHP;
     }
 
+    /** 返回 bool 类型值对象模板代码。 */
     private function getBoolStub(string $name, string $module): string
     {
         return <<<PHP
