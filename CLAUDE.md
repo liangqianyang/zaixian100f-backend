@@ -27,6 +27,69 @@
 - 路由：`/api/admin/<module>/...`（RouteServiceProvider 挂 `api` 前缀，`routes/api.php` 挂 `admin/<module>`）。
 - 顶层 `composer.json` **不要**写 `Modules\\ => Modules/`（与 nwidart 的 `app/` 结构冲突）；模块类靠 merge-plugin 合并的模块级映射加载。
 
+## 目录结构速查
+
+> 一查即知每个目录放什么。命名由来 / 易混点（Command / Ports / Outbound / Concerns / DTO / Resource）见 `README.md` 概念澄清区。
+
+### 顶层
+
+```text
+Modules/       业务模块（每个模块一个 DDD 四层闭环）
+src/Shared/    共享内核（跨模块：异常/错误码/日志/Controller 基类/helpers）
+app/           Laravel 默认骨架（基本闲置，业务在 Modules）
+config/        Laravel 配置（app/auth/db/jwt/casbin/logging…）
+database/      全局 migrations/seeders/factories（模块的在 Modules/X/database）
+routes/        全局路由（api.php 挂载各模块 admin/<module>）
+bootstrap/     框架启动（bootstrap/app.php 含全局异常兜底）
+scripts/       工具脚本（architecture 分层检查、git-hooks 提交校验）
+docs/          重构文档（执行计划/配置设计/培训/错误码）
+tests/         全局测试（模块测试在 Modules/X/tests）
+public/ resources/ storage/ vendor/   框架默认（Web 入口/视图/存储/依赖）
+```
+
+### 模块内部 `Modules/X/app/`（DDD 四层）
+
+```text
+Application/                  用例编排层（不碰 HTTP / 框架）
+  Commands/                   写操作入参对象（CreateXxxCommand::fromArray）
+    Concerns/                 Command 共享 trait（ParsesNullableFields）
+  Queries/                    读操作输入对象（ListXxxQuery）
+  DTOs/                       数据传输对象（组合多对象 / 跨层搬运，不懂 HTTP）
+  Services/                   应用服务（用例入口，编排实体 + 仓储 + 端口）
+  Ports/Outbound/             应用层对外端口【接口】（由 Infrastructure 实现）
+Domain/                       业务核心（不懂框架 / DB / HTTP）
+  Entities/                   实体（有标识、有生命周期）
+    Concerns/                 实体共享 trait（HasIdentity / HasStatusToggle）
+  ValueObjects/               值对象（无标识、不可变：UserId / ConfigEnv）
+  Repositories/               仓储【接口】（只声明，不实现）
+  Contracts/                  领域需要的外部能力接口（PasswordHasherInterface）
+  Services/                   领域服务（纯领域计算 / 跨实体业务规则，区别于应用服务）
+  Events/                     领域事件
+Infrastructure/               技术实现层（Facade / Eloquent / SDK 只允许在这层）
+  Persistence/Eloquent/Models/          Eloquent 模型
+  Persistence/Eloquent/Repositories/    仓储实现
+  Authentication/             身份识别 / 签发（JWT）
+  Authorization/              鉴权引擎（Casbin）
+  Security/                   加密 / 哈希 / 签名
+  Support/                    Port 实现（环境 / 时间 / 三方 SDK），不归上面四类的适配器
+Interfaces/                   外部入口与适配层
+  Controllers/                HTTP 控制器（调度 Application Service，不直连 Repository）
+    Concerns/                 Controller 共享 trait（ResolvesRequestActorInfo）
+  Requests/                   Form Request（参数校验）
+  Resources/Admin/            API Resource（JSON 格式化 + 脱敏）
+  Middleware/                 中间件
+  Attributes/                 PHP 8 Attribute（#[Permission]）
+  Console/Commands/           Artisan 终端命令（permission:scan）≠ Application/Commands
+  Scanners/                   输入适配器（扫控制器权限注解）
+Providers/                    服务提供者（接口 → 实现绑定、路由挂载）
+```
+
+模块根另有：`config/`、`database/{migrations,seeders,factories}/`、`routes/api.php`、`tests/{Unit,Feature,Support}/`（Unit 按四层再细分）、`resources/`（基本闲置）。
+
+### 共享内核 `src/Shared/`（同四层，跨模块复用，命名空间 `Shared\*`）
+
+放跨模块共用的东西：全局异常与错误码（`Domain/Exceptions/`，含 `ErrorCode/` 枚举 + `ErrorCodeRegistry`）、操作 / 行为日志（`Domain/OperationLogs`、`Domain/BehaviorLogs` + 对应 Service/Model/Resource）、Controller 基类（`Interfaces/Controllers/` 的 `BaseController` / `AdminBaseController`）、事务接口（`Application/Transactions/`）、日志适配（`Infrastructure/Logger/`）、共享 Attribute（`#[Permission]`）、`helpers.php`（`setting()`）。
+
 ## Controller 继承体系
 - `Shared\Interfaces\Controllers\BaseController`：响应辅助（success/error/fail/paginate），无状态。
 - `Shared\Interfaces\Controllers\AdminBaseController`：后台（currentAdminId / currentOrganizationId + ResolvesRequestActorInfo）。
