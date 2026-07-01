@@ -222,6 +222,8 @@ ExamService
 
 应用层需要调用外部能力时。
 
+> **为什么叫 Port / Outbound**：来自"端口与适配器（六边形）架构"。**Port = 端口**，像插座——应用只认插座形状，不问插头谁造；**Outbound = 出站**，方向是"应用 → 外部"（调 JWT、Casbin、运行环境、OSS…）。它实现的是**依赖倒置**：应用想用框架能力但不能直接依赖（分层禁令），于是定义端口，由 Infrastructure 实现并注入。与之相对的"入站（外部 → 应用）"在本项目由 Controller / Artisan 直接承担，暂未单建 Inbound 接口。
+
 例子：
 
 ```text
@@ -257,6 +259,38 @@ CreateOrderCommand
 PayOrderCommand
 ```
 
+> ⚠️ **别和 Artisan Command 混淆**：项目里有两个都叫 "Command" 的目录，是两种完全不同的东西，只是同名。
+
+| 目录 | 是什么 | 形态 | 触发方式 |
+|---|---|---|---|
+| `Interfaces/Console/Commands/` | Artisan 终端命令 | 继承 `Illuminate\Console\Command`，有 `$signature` / `$description` / `handle()` | 终端敲 `php artisan permission:scan` |
+| `Application/Commands/` | 写操作的入参对象 | 普通 `readonly class`，只装数据，带 `fromArray()` | Controller 把 Request 转成它，喂给 Service |
+
+对比代码：
+
+```php
+// Interfaces/Console/Commands/ScanPermissionsCommand.php —— 终端命令
+class ScanPermissionsCommand extends Command
+{
+    protected $signature = 'permission:scan {--path=}';   // ← 这是一条 CLI 指令
+    public function handle(): int { /* ... */ }           // ← 终端敲一次执行一次
+}
+
+// Application/Commands/CreateCourseCommand.php —— 写操作入参
+readonly class CreateCourseCommand                        // ← 不继承任何东西，只装数据
+{
+    public function __construct(public string $name, /* ... */) {}
+    public static function fromArray(array $data): self { /* ... */ }
+}
+```
+
+**为什么同名**：词源不同。Console Command 是 Laravel/Artisan 的"命令行指令"，Application Command 是 CQRS / 命令模式里"改变系统状态的意图"。这是社区标准惯例，不要改名。
+
+两者靠命名空间和命名动词天然隔开，实际不会混：
+
+- 终端命令用**动作动词**：`Scan` / `Make` / `Prune` → `ScanPermissionsCommand`、`MakeDddModuleCommand`
+- 入参对象用 **CRUD 动词**：`Create` / `Update` → `CreateCourseCommand`、`UpdateRoleCommand`
+
 什么时候放 `Queries`：
 
 读操作输入对象。
@@ -280,6 +314,10 @@ OrderDetailDTO
 CourseListItemDTO
 ExamResultDTO
 ```
+
+> **关于 `Concerns/` 目录**：任何叫 `Concerns/` 的目录里都是 **trait**（没有别的）。命名沿袭 Laravel 惯例（如 `Illuminate\Database\Eloquent\Concerns`），"concern"即横向关注点。trait 跟着服务对象分目录，不堆在一起：服务实体的放 `Domain/Entities/Concerns`（`HasIdentity`、`HasStatusToggle`），服务 Command 的放 `Application/Commands/Concerns`（`ParsesNullableFields`），服务 Controller 的放 `Interfaces/Controllers/Concerns`（`ResolvesRequestActorInfo`），跨模块 Service 的放 `src/Shared/Application/Services/Concerns`（`RecordsOperationLog`）。它是**水平组合**，不是父子继承。
+
+> **响应数据流转：Entity / DTO / Resource**：三者是响应链路的三个工位，不是竞争关系。**Entity**（Domain，领域实体）→ **DTO**（Application，数据传输对象，组合多对象 / 跨层搬运，不懂 HTTP）→ **Resource**（Interfaces，继承 `JsonResource`，响应格式化 + 脱敏，强依赖 HTTP）。Service 多数直接返回 Entity，Controller 再 `new XxxResource($entity)` 包一层输出；只有需要组合多个对象或跨层传递时才上 DTO（如 `LoginResult` = token + 用户）。详见 README「Entity / DTO / Resource：响应数据怎么流转」。
 
 ### Infrastructure
 

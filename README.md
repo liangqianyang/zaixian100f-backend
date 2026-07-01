@@ -503,6 +503,56 @@ php artisan module:make-ddd Course
 use Shared\Interfaces\Attributes\Permission;
 ```
 
+## 两种 "Command" 不要混淆
+
+项目里有两个都叫 Command 的目录，是**两种完全不同的东西**，只是词源不同（Laravel 的 CLI 指令 vs CQRS 的写操作意图）：
+
+| 目录 | 是什么 | 形态 | 触发方式 |
+|---|---|---|---|
+| `Interfaces/Console/Commands/` | **Artisan 终端命令** | 继承 `Illuminate\Console\Command`，带 `$signature` / `handle()` | 终端 `php artisan xxx` |
+| `Application/Commands/` | **写操作的入参对象** | 普通 `readonly class`，只装数据 | Controller 把 Request 转成它喂给 Service |
+
+两者分属不同层、不同命名空间，实际不冲突。靠命名也能区分：终端命令用动作动词（`ScanPermissionsCommand`、`MakeDddModuleCommand`），入参对象用 CRUD 动词（`CreateCourseCommand`、`UpdateRoleCommand`）。
+
+> 详细解释见 `docs/team-training-laravel-ddd.md`。
+
+## 易忘目录名：Ports / Outbound / Concerns
+
+这几个目录名来自架构模式约定，初学容易忘，集中解释。
+
+### Ports / Outbound —— 应用层对外的"插座"
+
+`Application/Ports/Outbound/*Interface.php` 是应用层**主动调用外部能力**时定义的接口（来自"端口与适配器 / 六边形架构"）。
+
+- **Port（端口）**：抽象的对外接口，像插座——应用只认插座形状，不问插头是谁造的。
+- **Outbound（出站）**：方向是"应用 → 外部"（应用调 JWT、Casbin、运行环境、OSS…）；与之相对的"入站（外部 → 应用）"由 Controller / Artisan 直接承担，暂未单建。
+
+它存在的意义是**依赖倒置**：Application 想用 `App::environment()`，但分层规则禁止它碰 Facade，于是定义一个端口，由 Infrastructure 实现并注入。例：
+
+```text
+Application/Ports/Outbound/CurrentEnvProviderInterface.php   ← 端口（接口，纯业务）
+Infrastructure/Support/CurrentEnvProvider.php                ← 适配器（实现，才允许用 Facade）
+```
+
+现有出站端口：`TokenServiceInterface`、`PolicyEnforcerInterface`、`PolicySynchronizerInterface`、`PermissionScannerInterface`、`CurrentEnvProviderInterface`。
+
+**记忆口诀**：应用层要调外部能力、又不能直接依赖框架 → 建一个 Port，Infra 实现，Provider 绑定。
+
+### Concerns —— trait 的目录
+
+任何叫 `Concerns/` 的目录，里面都是 **trait（可组合的代码片段）**，没有别的。命名沿袭 Laravel 框架惯例（如 `Illuminate\Database\Eloquent\Concerns`），"concern"即横向关注点。
+
+trait 跟着它服务的对象分目录，不堆在一起：
+
+| 目录 | 服务对象 | 例子 |
+|---|---|---|
+| `Domain/Entities/Concerns/` | 实体 | `HasIdentity`（id 只能注入一次）、`HasStatusToggle`（启停切换） |
+| `Application/Commands/Concerns/` | Command | `ParsesNullableFields`（区分"未传"与"传 null"） |
+| `Interfaces/Controllers/Concerns/` | Controller | `ResolvesRequestActorInfo`（从请求解析操作人） |
+| `src/Shared/Application/Services/Concerns/` | 跨模块 Service | `RecordsOperationLog`（记操作日志） |
+
+**记忆口诀**：`Concerns = trait 目录`，放哪一层就只服务那一层的对象；它是**水平组合**（多个 trait 拼装能力），不是父子继承。
+
 ## 什么时候使用 Commands、Queries、DTOs
 
 当前目录已预留：
@@ -520,6 +570,36 @@ Application/DTOs
 - `DTOs`: 应用层输出对象，如 `OrderDetailDTO`
 
 当 Service 方法开始出现大量 `array $data`、`array $filters`，或者返回结构不是单个实体时，就应该逐步引入这些对象。
+
+## Entity / DTO / Resource：响应数据怎么流转
+
+这三个都跟"数据"有关，但是响应链路上的**三个工位**，不是竞争关系：
+
+| | 是什么 | 所在层 | 形态 | 关心 HTTP? |
+|---|---|---|---|---|
+| **Entity** | 领域实体（业务对象） | Domain | 有行为/不变量的类 | 否 |
+| **DTO** | 数据传输对象（组合 / 跨层搬运） | Application | 普通 `readonly class` | 否 |
+| **Resource** | 响应格式化 + 脱敏器 | Interfaces | 继承 `JsonResource` | **是** |
+
+流转链路：
+
+```text
+Service 返回:   Entity（简单 CRUD）   或   DTO（组合多个对象 / 跨层传递）
+                                            ↓
+Controller 包:                            Resource（格式化 + 脱敏）
+                                            ↓
+                                         JSON 响应
+```
+
+真实例子（`ConfigController`）：Service 返回 `Config` 实体 → Controller `new ConfigResource($config)` → Resource 里 `maskedValue()` 给敏感值打码 → JSON。
+
+**什么时候用哪个**：
+
+- **单个实体的增删改查** → Service 直接返回 **Entity**，Controller 用 **Resource** 包一层（多数情况，不强制 DTO）。
+- **一个返回要拼多个对象 / 跨层带一组数据** → 先用 **DTO** 聚合（如 `LoginResult` = token + 用户），再交给 Resource。
+- **输出给前端的 JSON** → 最后一步**必经 Resource**，脱敏/格式化都在这里。
+
+**记忆口诀**：DTO 是层间搬数据的箱子（不懂 HTTP）；Resource 是 HTTP 出口的格式化 + 脱敏器；Service 多数直接吐 Entity，需要组合时才上 DTO。
 
 ## 基础数据
 
