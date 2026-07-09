@@ -65,14 +65,15 @@ src/Shared/Domain/Exceptions/ErrorCode/AuditErrorCode.php
 
 ```php
 return response()->json(['code' => 403, 'message' => '没有权限'], 403);
-throw new WarningException(100001, '参数错误');
+throw new WarningException(100001, '参数错误'); // 裸数字 + 校验类不该用 WarningException
 ```
 
 正确：
 
 ```php
 return $this->error(AuthErrorCode::PERMISSION_DENIED);
-throw new WarningException(SystemErrorCode::PARAM_INVALID, '参数错误');
+throw BusinessException::paramInvalid('参数错误'); // 校验类走 BusinessException（不记日志）
+throw WarningException::forbidden();               // 鉴权类才用 WarningException（记 warning）
 ```
 
 新增业务错误码时：

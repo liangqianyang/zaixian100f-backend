@@ -337,7 +337,7 @@ src/Shared/Domain/Exceptions/ErrorCode/ErrorCodeRegistry.php
 
 ```php
 return $this->error(SystemErrorCode::DATA_NOT_FOUND, '用户不存在');
-throw new WarningException(AuthErrorCode::PERMISSION_DENIED);
+throw WarningException::forbidden(); // 鉴权类（记 warning）
 ```
 
 ## 操作日志

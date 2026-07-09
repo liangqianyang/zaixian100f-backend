@@ -10,7 +10,7 @@ use Modules\System\Domain\ValueObjects\MenuId;
 use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\MenuRepository;
-use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 use Tests\TestCase;
 
 class MenuRepositoryTest extends TestCase
@@ -221,7 +221,7 @@ class MenuRepositoryTest extends TestCase
         $menu = new Menu('missing_menu', '已丢失菜单');
         $menu->setId(new MenuId(99999));
 
-        $this->expectException(WarningException::class);
+        $this->expectException(EntityNotFoundException::class);
         $this->expectExceptionMessage('菜单不存在，保存失败');
 
         $this->repository->save($menu);

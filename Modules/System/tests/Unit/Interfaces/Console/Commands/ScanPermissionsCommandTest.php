@@ -39,7 +39,7 @@ class ScanPermissionsCommandTest extends TestCase
     public function test_scan_permissions_with_invalid_path(): void
     {
         $this->artisan('permission:scan', ['--path' => '/invalid/path'])
-            ->expectsOutput('目录不存在: /invalid/path')
+            ->expectsOutputToContain('目录不存在，跳过')
             ->assertSuccessful();
     }
 
@@ -153,8 +153,8 @@ class ScanPermissionsCommandTest extends TestCase
     public function test_scan_permissions_shows_statistics(): void
     {
         $this->artisan('permission:scan')
-            ->expectsOutputToContain('找到')
             ->expectsOutputToContain('扫描完成')
+            ->expectsOutputToContain('新增')
             ->assertSuccessful();
     }
 }

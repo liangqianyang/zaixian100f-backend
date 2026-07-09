@@ -114,6 +114,7 @@ Providers/                    服务提供者（接口 → 实现绑定、路由
 - 业务异常（`BusinessException` 子类）抛出后由全局兜底（`bootstrap/app.php` 的 render）转 JSON。**不在 Controller/Service 逐个 try-catch**（破坏统一兜底设计）。
 - 错误码用枚举（`SystemErrorCode`/`AuthErrorCode`/...），注册到 `ErrorCodeRegistry`。**禁止裸数字错误码**。
 - 并发写唯一键时 catch `QueryException`（SQLSTATE `23000`）转业务异常，勿让全局兜底成 500。
+- 异常按日志级别归类：校验类（`notFound`/`alreadyExists`/`paramInvalid`，走 `BusinessException`，`getLogLevel=null`）**不记日志**；鉴权类（`WarningException`）记 **warning**（不带 trace）；系统类（`ErrorException`）记 **error**（带 trace）。快捷方法：`BusinessException::notFound/alreadyExists/paramInvalid`、`WarningException::forbidden/unauthorized`、`ErrorException::dbError/serviceBusy/operationFailed`。
 
 ## 应用服务 / Command
 - 写操作入参用 **Command 对象**（`CreateXxxCommand::fromArray`），不用裸 `array`。

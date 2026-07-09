@@ -10,7 +10,7 @@ use Throwable;
 /**
  * 实体不存在异常。
  */
-class EntityNotFoundException extends WarningException
+class EntityNotFoundException extends BusinessException
 {
     public function __construct(?string $message = null, mixed $data = null, ?Throwable $previous = null)
     {

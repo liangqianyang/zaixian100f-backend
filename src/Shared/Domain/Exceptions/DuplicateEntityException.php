@@ -10,7 +10,7 @@ use Throwable;
 /**
  * 实体重复异常。
  */
-class DuplicateEntityException extends WarningException
+class DuplicateEntityException extends BusinessException
 {
     public function __construct(?string $message = null, mixed $data = null, ?Throwable $previous = null)
     {

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Modules\System\Tests\Unit\Interfaces\Controllers;
 
 use Illuminate\Http\JsonResponse;
-use Modules\System\Interfaces\Controllers\BaseController;
 use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
 use Shared\Domain\Exceptions\ErrorCodeInterface;
 use Shared\Domain\Exceptions\WarningException;
+use Shared\Interfaces\Controllers\BaseController;
 use Tests\TestCase;
 
 /**

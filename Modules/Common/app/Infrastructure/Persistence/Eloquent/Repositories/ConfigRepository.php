@@ -59,7 +59,7 @@ class ConfigRepository implements ConfigRepositoryInterface
 
     /**
      * 新增或更新。敏感项 value 在此处加密后再落库。
-     * 有 id 走更新：影响行数为 0 且记录已不存在时抛 BusinessException。
+     * 有 id 走更新：影响行数为 0 且记录已不存在时抛 EntityNotFoundException。
      * 无 id 走新增：回填自增主键到实体。
      */
     public function save(Config $config): Config

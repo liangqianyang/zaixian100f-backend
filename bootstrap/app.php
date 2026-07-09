@@ -20,16 +20,22 @@ return Application::configure(basePath: dirname(__DIR__))
         //
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        // 处理业务异常
+        // 业务异常：getLogLevel() 返回 null 时静默（校验类不刷日志），仅 Warning/Error 级记录
         $exceptions->render(function (BusinessException $e, Request $request) {
             $logLevel = $e->getLogLevel();
-            Log::{$logLevel}($e->getMessage(), [
-                'code' => $e->getBusinessCode(),
-                'data' => $e->getData(),
-                'url' => $request->fullUrl(),
-                'method' => $request->method(),
-                'trace' => $e->getTraceAsString(),
-            ]);
+            if ($logLevel !== null) {
+                $context = [
+                    'code' => $e->getBusinessCode(),
+                    'data' => $e->getData(),
+                    'url' => $request->fullUrl(),
+                    'method' => $request->method(),
+                ];
+                // 仅 error 级记录调用栈用于排查;warning 级(鉴权等)无需 trace
+                if ($logLevel === 'error') {
+                    $context['trace'] = $e->getTraceAsString();
+                }
+                Log::{$logLevel}($e->getMessage(), $context);
+            }
 
             if ($request->expectsJson() || $request->is('api/*')) {
                 return response()->json($e->toArray(), $e->getHttpStatusCode());
@@ -38,15 +44,9 @@ return Application::configure(basePath: dirname(__DIR__))
             return null;
         });
 
-        // 处理验证异常，转换为统一的错误码格式
+        // 验证异常（FormRequest 字段校验）：仅返回统一错误码，不记应用日志（高频校验噪声）
         $exceptions->render(function (ValidationException $e, Request $request) {
             if ($request->expectsJson() || $request->is('api/*')) {
-                Log::warning($e->getMessage(), [
-                    'code' => SystemErrorCode::PARAM_INVALID->getCode(),
-                    'errors' => $e->errors(),
-                    'url' => $request->fullUrl(),
-                ]);
-
                 return response()->json([
                     'code' => SystemErrorCode::PARAM_INVALID->getCode(),
                     'message' => SystemErrorCode::PARAM_INVALID->getMessage(),
@@ -58,7 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         // 仅处理 Domain/Application 层抛出的 InvalidArgumentException，
-        // 忽略 PHP 内置和第三方库的同名异常。
+        // 忽略 PHP 内置和第三方库的同名异常。仅返回错误码，不记应用日志。
         $exceptions->render(function (\InvalidArgumentException $e, Request $request) {
             $ns = (new \ReflectionClass($e))->getNamespaceName();
             if ($ns !== '' && ! str_starts_with($ns, 'Modules\\') && ! str_starts_with($ns, 'Shared\\')) {
@@ -66,12 +66,6 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if ($request->expectsJson() || $request->is('api/*')) {
-                Log::warning($e->getMessage(), [
-                    'code' => SystemErrorCode::PARAM_INVALID->getCode(),
-                    'url' => $request->fullUrl(),
-                    'method' => $request->method(),
-                ]);
-
                 return response()->json([
                     'code' => SystemErrorCode::PARAM_INVALID->getCode(),
                     'message' => $e->getMessage() ?: SystemErrorCode::PARAM_INVALID->getMessage(),

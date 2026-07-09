@@ -5,19 +5,19 @@ declare(strict_types=1);
 namespace Shared\Domain\Exceptions;
 
 use Exception;
-use Shared\Domain\Exceptions\ErrorCode\AuthErrorCode;
 use Shared\Domain\Exceptions\ErrorCode\ErrorCodeRegistry;
-use Shared\Domain\Exceptions\ErrorCode\SystemErrorCode;
 use Throwable;
 
 /**
  * 业务异常抽象基类
  *
  * 统一的业务异常类，只允许传入已注册的错误码枚举。
- * 子类通过实现 getLogLevel() 方法来区分日志级别。
+ * getLogLevel() 默认返回 null（不记录应用日志），由子类按需覆盖：WarningException → warning、
+ * ErrorException → error；EntityNotFoundException 等校验类继承默认值保持静默。
+ * 各场景的快捷构造已下沉到对应子类。
  *
- * @see WarningException 警告级异常（参数校验、业务规则等可预期错误）
- * @see ErrorException 错误级异常（系统异常、数据库错误等需要关注的错误）
+ * @see WarningException 鉴权类可预期错误（记 warning）
+ * @see ErrorException 系统异常（记 error）
  */
 abstract class BusinessException extends Exception
 {
@@ -64,11 +64,13 @@ abstract class BusinessException extends Exception
     }
 
     /**
-     * 获取日志级别
-     *
-     * @return string 'warning' | 'error'
+     * 日志级别:null 表示不记录应用日志(基类默认静默),
+     * 由子类按需覆盖:WarningException → 'warning',ErrorException → 'error'。
      */
-    abstract public function getLogLevel(): string;
+    public function getLogLevel(): ?string
+    {
+        return null;
+    }
 
     /**
      * 获取业务错误码
@@ -106,67 +108,21 @@ abstract class BusinessException extends Exception
         ];
     }
 
-    /**
-     * 快捷方法: 参数校验失败 (Warning级别)
-     */
-    public static function paramInvalid(?string $message = null, mixed $data = null): WarningException
+    /** 快捷构造:参数校验失败(不记日志)。 */
+    public static function paramInvalid(?string $message = null, mixed $data = null): InvalidInputException
     {
-        return new WarningException(SystemErrorCode::PARAM_INVALID, $message, $data);
+        return new InvalidInputException($message, $data);
     }
 
-    /**
-     * 快捷方法: 数据不存在 (Warning级别)
-     */
+    /** 快捷构造:数据不存在(不记日志,响应 404)。 */
     public static function notFound(?string $message = null): EntityNotFoundException
     {
         return new EntityNotFoundException($message);
     }
 
-    /**
-     * 快捷方法: 数据已存在 (Warning级别)
-     */
+    /** 快捷构造:数据已存在(不记日志)。 */
     public static function alreadyExists(?string $message = null): DuplicateEntityException
     {
         return new DuplicateEntityException($message);
-    }
-
-    /**
-     * 快捷方法: 操作失败 (Error级别)
-     */
-    public static function operationFailed(?string $message = null): OperationFailedException
-    {
-        return new OperationFailedException($message);
-    }
-
-    /**
-     * 快捷方法: 无权限 (Warning级别)
-     */
-    public static function forbidden(?string $message = null): WarningException
-    {
-        return new WarningException(AuthErrorCode::PERMISSION_DENIED, $message, null, 403);
-    }
-
-    /**
-     * 快捷方法: 未认证 (Warning级别)
-     */
-    public static function unauthorized(?string $message = null): WarningException
-    {
-        return new WarningException(AuthErrorCode::TOKEN_INVALID, $message, null, 401);
-    }
-
-    /**
-     * 快捷方法: 数据库错误 (Error级别)
-     */
-    public static function dbError(?string $message = null): ErrorException
-    {
-        return new ErrorException(SystemErrorCode::DB_QUERY_ERROR, $message, null, 500);
-    }
-
-    /**
-     * 快捷方法: 服务繁忙 (Error级别)
-     */
-    public static function serviceBusy(?string $message = null): ErrorException
-    {
-        return new ErrorException(SystemErrorCode::SERVICE_BUSY, $message, null, 503);
     }
 }

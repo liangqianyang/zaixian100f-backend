@@ -18,7 +18,8 @@ use Modules\System\Tests\Support\FakeTransactionManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\NullLogger;
 use Shared\Application\Services\OperationLogService;
-use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\Exceptions\DuplicateEntityException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 use Shared\Domain\Repositories\OperationLogRepositoryInterface;
 use Tests\TestCase;
 
@@ -97,7 +98,7 @@ class AdminUserServiceTest extends TestCase
             ->with('existinguser')
             ->willReturn(true);
 
-        $this->expectException(WarningException::class);
+        $this->expectException(DuplicateEntityException::class);
         $this->expectExceptionMessage('用户名已存在');
 
         $this->service->create(CreateAdminUserCommand::fromArray($data));
@@ -165,7 +166,7 @@ class AdminUserServiceTest extends TestCase
             ->with(999)
             ->willReturn(null);
 
-        $this->expectException(WarningException::class);
+        $this->expectException(EntityNotFoundException::class);
         $this->expectExceptionMessage('用户不存在');
 
         $this->service->update(999, UpdateAdminUserCommand::fromArray(['realname' => '新名称']));
@@ -184,7 +185,7 @@ class AdminUserServiceTest extends TestCase
             ->with('conflictuser', 1)
             ->willReturn(true);
 
-        $this->expectException(WarningException::class);
+        $this->expectException(DuplicateEntityException::class);
         $this->expectExceptionMessage('用户名已存在');
 
         $this->service->update(1, UpdateAdminUserCommand::fromArray(['username' => 'conflictuser']));

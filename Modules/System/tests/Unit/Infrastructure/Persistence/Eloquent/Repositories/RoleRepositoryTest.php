@@ -11,7 +11,7 @@ use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\RoleRepository;
-use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 use Tests\TestCase;
 
 class RoleRepositoryTest extends TestCase
@@ -128,7 +128,7 @@ class RoleRepositoryTest extends TestCase
         $role = new Role('已丢失角色');
         $role->setId(new RoleId(99999));
 
-        $this->expectException(WarningException::class);
+        $this->expectException(EntityNotFoundException::class);
         $this->expectExceptionMessage('角色不存在，保存失败');
 
         $this->repository->save($role);

@@ -15,6 +15,8 @@ use Modules\System\Tests\Support\FakeTransactionManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\NullLogger;
 use Shared\Application\Services\OperationLogService;
+use Shared\Domain\Exceptions\DuplicateEntityException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 use Shared\Domain\Exceptions\WarningException;
 use Shared\Domain\Repositories\OperationLogRepositoryInterface;
 use Tests\TestCase;
@@ -69,7 +71,7 @@ class MenuServiceTest extends TestCase
     {
         $this->repository->method('existsByCode')->willReturn(true);
 
-        $this->expectException(WarningException::class);
+        $this->expectException(DuplicateEntityException::class);
         $this->expectExceptionMessage('菜单编码已存在');
 
         $this->service->create(CreateMenuCommand::fromArray([
@@ -132,7 +134,7 @@ class MenuServiceTest extends TestCase
     {
         $this->repository->method('findById')->willReturn(null);
 
-        $this->expectException(WarningException::class);
+        $this->expectException(EntityNotFoundException::class);
         $this->expectExceptionMessage('菜单不存在');
 
         $this->service->update(999, UpdateMenuCommand::fromArray(['name' => '测试']));
@@ -171,7 +173,7 @@ class MenuServiceTest extends TestCase
         $this->repository->method('findById')->willReturn($existingMenu);
         $this->repository->method('existsByCode')->willReturn(true);
 
-        $this->expectException(WarningException::class);
+        $this->expectException(DuplicateEntityException::class);
         $this->expectExceptionMessage('菜单编码已存在');
 
         $this->service->update(1, UpdateMenuCommand::fromArray(['code' => 'duplicate_code']));

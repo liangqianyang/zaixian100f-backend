@@ -13,7 +13,7 @@ use Modules\System\Domain\ValueObjects\Status;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\MenuModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\PermissionModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\PermissionRepository;
-use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 use Tests\TestCase;
 
 class PermissionRepositoryTest extends TestCase
@@ -184,7 +184,7 @@ class PermissionRepositoryTest extends TestCase
         $permission = new Permission('已丢失权限', 'missing:permission');
         $permission->setId(new PermissionId(99999));
 
-        $this->expectException(WarningException::class);
+        $this->expectException(EntityNotFoundException::class);
         $this->expectExceptionMessage('权限不存在，保存失败');
 
         $this->repository->save($permission);

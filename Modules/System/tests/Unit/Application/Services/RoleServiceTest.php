@@ -17,7 +17,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Shared\Application\Services\OperationLogService;
-use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 use Shared\Domain\Repositories\OperationLogRepositoryInterface;
 
 class RoleServiceTest extends TestCase
@@ -125,7 +125,7 @@ class RoleServiceTest extends TestCase
             ->with(999)
             ->willReturn(null);
 
-        $this->expectException(WarningException::class);
+        $this->expectException(EntityNotFoundException::class);
         $this->expectExceptionMessage('角色不存在');
 
         $this->service->update(999, UpdateRoleCommand::fromArray(['name' => '新名称']));

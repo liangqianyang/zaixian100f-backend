@@ -15,7 +15,7 @@ use Modules\System\Infrastructure\Persistence\Eloquent\Models\AdminUserModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Models\RoleModel;
 use Modules\System\Infrastructure\Persistence\Eloquent\Repositories\AdminUserRepository;
 use Modules\System\Tests\Support\FakePasswordHasher;
-use Shared\Domain\Exceptions\WarningException;
+use Shared\Domain\Exceptions\EntityNotFoundException;
 use Tests\TestCase;
 
 class AdminUserRepositoryTest extends TestCase
@@ -144,7 +144,7 @@ class AdminUserRepositoryTest extends TestCase
         );
         $user->setId(new UserId(99999));
 
-        $this->expectException(WarningException::class);
+        $this->expectException(EntityNotFoundException::class);
         $this->expectExceptionMessage('用户不存在，保存失败');
 
         $this->repository->save($user);

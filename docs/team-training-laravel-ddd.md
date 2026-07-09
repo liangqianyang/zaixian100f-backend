@@ -607,18 +607,15 @@ public static function enumModules(): array
 Application Service 里不要返回 JSON，应该抛业务异常：
 
 ```php
-use Shared\Domain\Exceptions\WarningException;
-use Shared\Domain\Exceptions\ErrorCode\CourseErrorCode;
+use Shared\Domain\Exceptions\BusinessException;
 
 public function findDetail(int $courseId): Course
 {
     $course = $this->courseRepository->findById($courseId);
 
     if ($course === null) {
-        throw new WarningException(
-            CourseErrorCode::COURSE_NOT_FOUND,
-            httpStatusCode: 404
-        );
+        // 数据不存在走 BusinessException::notFound（校验类，默认不记日志）
+        throw BusinessException::notFound('课程不存在');
     }
 
     return $course;
@@ -629,7 +626,7 @@ public function findDetail(int $courseId): Course
 
 ```php
 if ($this->courseRepository->existsByName($name)) {
-    throw new WarningException(CourseErrorCode::COURSE_NAME_DUPLICATED);
+    throw BusinessException::alreadyExists('课程名称已存在');
 }
 ```
 
@@ -1305,25 +1302,44 @@ Route::middleware(['admin.permission'])->group(function () {
 
 ### 9. 异常处理
 
-异常在 `bootstrap/app.php` 统一处理，Controller 和 Service 不需要 catch：
+异常在 `bootstrap/app.php` 统一处理，Controller 和 Service 不需要 catch。按日志级别分三类：
 
 ```text
-BusinessException (WarningException/ErrorException)
-  -> bootstrap/app.php 渲染 JSON 响应，HTTP 状态码由异常决定
+校验类（可预期、高频，不记应用日志）
+  EntityNotFoundException / DuplicateEntityException / InvalidInputException (extends BusinessException)
+  -> bootstrap/app.php 渲染 JSON，getLogLevel=null 不记日志
 
-ValidationException (Laravel 表单验证失败)
-  -> bootstrap/app.php 渲染 422 JSON，包含字段错误明细
+WarningException（鉴权类，记 warning，不带 trace）
+  -> 渲染 JSON，记 warning（code/data/url/method）
 
-\InvalidArgumentException (来自 Modules\ 或 Shared\ 命名空间)
-  -> bootstrap/app.php 渲染 400 JSON，错误码 PARAM_INVALID
+ErrorException（系统类，记 error，带 trace）
+  -> 渲染 JSON，记 error（code/data/url/method + trace）
+
+ValidationException（Laravel 表单验证失败）
+  -> bootstrap/app.php 渲染 422 JSON，不记应用日志
+
+\InvalidArgumentException（来自 Modules\ 或 Shared\ 命名空间）
+  -> bootstrap/app.php 渲染 400 JSON，不记应用日志
 ```
 
-Service 中使用 `BusinessException` 快捷方法：
+快捷方法按级别分布在三个类上：
 
 ```php
-throw BusinessException::notFound('课程不存在');     // Warning 级，返回实体不存在的错误码
-throw BusinessException::alreadyExists('课程名称已存在'); // Warning 级，返回数据已存在的错误码
-throw new WarningException(CourseErrorCode::COURSE_STATUS_INVALID); // 自定义错误码
+// 校验类（BusinessException，不记日志）
+throw BusinessException::notFound('课程不存在');         // 数据不存在，响应 404
+throw BusinessException::alreadyExists('课程名称已存在'); // 数据已存在
+throw BusinessException::paramInvalid('参数错误');        // 参数校验失败
+
+// 鉴权类（WarningException，记 warning）
+throw WarningException::forbidden('无操作权限');         // 403
+throw WarningException::unauthorized();                  // 401
+
+// 系统类（ErrorException，记 error）
+throw ErrorException::dbError('数据库查询失败');
+throw ErrorException::serviceBusy();
+
+// 自定义错误码时，按场景选对应级别的异常类
+throw new WarningException(CourseErrorCode::COURSE_STATUS_INVALID);
 ```
 
 Entity 中用 `AssertsNotBlank` trait 抛 `\InvalidArgumentException`，由全局处理器自动转 400：
