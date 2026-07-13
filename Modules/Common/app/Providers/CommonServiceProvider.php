@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Modules\Common\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Modules\Common\Application\Ports\Outbound\ObjectStorageInterface;
+use Modules\Common\Infrastructure\Support\AliOssStorage;
 
 class CommonServiceProvider extends ServiceProvider
 {
@@ -54,5 +56,9 @@ class CommonServiceProvider extends ServiceProvider
         $this->app->singleton(
             \Modules\Common\Application\Services\ConfigService::class
         );
+
+        // 对象存储直传 Policy 由阿里云 OSS 适配器生成，应用层不接触签名密钥。
+        $this->app->bind(ObjectStorageInterface::class, AliOssStorage::class);
+        $this->app->singleton(\Modules\Common\Application\Services\OssPolicyService::class);
     }
 }

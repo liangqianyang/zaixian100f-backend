@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Route;
 use Modules\Common\Interfaces\Controllers\ConfigController;
+use Modules\Common\Interfaces\Controllers\OssController;
 
 /*
 |--------------------------------------------------------------------------
@@ -15,6 +16,7 @@ use Modules\Common\Interfaces\Controllers\ConfigController;
 */
 
 Route::prefix('admin/common')->group(function () {
+    Route::get('oss/policy', [OssController::class, 'policy']);
     Route::middleware(['admin.auth'])->group(function () {
         // 在此添加只需要登录的后台路由
     });
