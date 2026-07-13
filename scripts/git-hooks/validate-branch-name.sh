@@ -14,7 +14,7 @@ case "$branch" in
         ;;
 esac
 
-if printf '%s' "$branch" | grep -Eq '^(feat|dev|test|fix|hotfix)_[A-Za-z0-9._-]+$'; then
+if printf '%s' "$branch" | grep -Eq '^(feat|dev|refactor|docs|test|fix|hotfix)_[A-Za-z0-9._-]+$'; then
     exit 0
 fi
 
@@ -24,6 +24,8 @@ cat <<'MESSAGE'
 允许的分支名示例：
   feat_course-management
   dev_system-ddd
+  refactor_code-structure
+  docs_api-documentation
   test_payment-flow
   fix_permission-check
   hotfix_login-token
