@@ -5,7 +5,7 @@
 
 ## 项目背景
 在线100分后台重构：旧 ThinkPHP（`old/zaixian100f`）→ 新 Laravel 11 DDD（`new/zaixian100f-backend` + `new/zaixian100f-admin-new`）。
-当前已完成：`System`（认证/RBAC/日志）+ `Common`（P0 配置/文件）。**CRM 排除**。规划见 `docs/refactor-execution-plan.md`。
+当前已完成：`System`（认证/RBAC/日志）+ `Common`（P0 配置/文件）。**CRM 排除**。规划见 `../../docs/重构执行计划.md`。
 
 ## 开发环境
 - **本机无 PHP**，所有 PHP / artisan / composer 命令走容器：
@@ -104,7 +104,7 @@ Providers/                    服务提供者（接口 → 实现绑定、路由
 ## 配置与密钥管理
 - 第三方密钥 **不入 .env、不进代码**；存 `configs` 表（`is_secret` 用 Laravel `Crypt` 加密），4 台共享库自动同步。
 - 统一读取 `setting('group.key')`（`src/Shared/helpers.php`）。**禁止用 `env()` 读业务密钥**。
-- 详见 `docs/config-management-design.md`。
+- 详见 `../../docs/配置管理设计.md`。
 
 ## 权限
 - 接口加 `#[Permission(code:'模块:资源:动作', name:..., menuCode:...)]`（`Shared\Interfaces\Attributes\Permission`）。

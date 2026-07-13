@@ -711,7 +711,7 @@ changed_values  = 字段差异
 详细规范见：
 
 ```text
-docs/global-error-codes-and-operation-logs.md
+docs/全局错误码与操作日志.md
 ```
 
 Controller 不应该到处手写 `RecordOperationLogCommand`，也不应该给每个实体新增一个 `recordXxx()` 方法。操作日志由 Application Service 通过 `RecordsOperationLog` trait 记录，Controller 只负责传递操作人信息。

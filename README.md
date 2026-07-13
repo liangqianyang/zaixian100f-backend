@@ -514,7 +514,7 @@ use Shared\Interfaces\Attributes\Permission;
 
 两者分属不同层、不同命名空间，实际不冲突。靠命名也能区分：终端命令用动作动词（`ScanPermissionsCommand`、`MakeDddModuleCommand`），入参对象用 CRUD 动词（`CreateCourseCommand`、`UpdateRoleCommand`）。
 
-> 详细解释见 `docs/team-training-laravel-ddd.md`。
+> 详细解释见 `docs/Laravel DDD 团队培训.md`。
 
 ## 易忘目录名：Ports / Outbound / Concerns
 
@@ -783,6 +783,6 @@ Artisan Command                  -> Interfaces/Console/Commands
 团队培训材料见：
 
 ```text
-docs/team-training-laravel-ddd.md
-docs/global-error-codes-and-operation-logs.md
+docs/Laravel DDD 团队培训.md
+docs/全局错误码与操作日志.md
 ```
